@@ -2,78 +2,98 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Destiny Sports Engine — Paris Sportifs & Quant Terminal</title>
-  <meta name="description" content="Moteur statistique de paris sportifs : cotes live ESPN/DraftKings, Value Bet & Kelly, modèle Football Poisson/Dixon-Coles, No-Vig Power, Combiné EV, Monte Carlo et Journal ROI/CLV." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Destiny Sports — Outils & Analyse de Paris Sportifs</title>
+  <meta name="description" content="Application en français pour analyser tes paris sportifs : cotes en direct, pari rentable et mise idéale, modèle football, simulations, journal de suivi et guide complet." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <!-- Barre compacte mobile (iPhone) -->
+  <header class="mobile-topbar">
+    <div class="mobile-topbar-left">
+      <button class="hamburger-btn" id="btn-menu-open" aria-label="Ouvrir le menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <div class="brand-mark" style="width:30px;height:30px;font-size:14px;">D</div>
+      <div class="mobile-title" id="mobile-page-title">Matchs & Cotes</div>
+    </div>
+    <button class="btn btn-sm" id="btn-mobile-guide" style="padding:6px 10px;">Guide ?</button>
+  </header>
+
+  <div class="drawer-overlay" id="drawer-overlay"></div>
+
   <div class="app-shell">
-    <aside class="sidebar">
+    <!-- Menu latéral (tiroir coulissant sur iPhone) -->
+    <aside class="sidebar" id="sidebar">
       <div class="brand">
         <div class="brand-mark">D</div>
         <div class="brand-text">
           <strong>Destiny Sports</strong>
-          <span>Paris Sportifs · Quant</span>
+          <span>Paris Sportifs · Français</span>
         </div>
+        <button class="drawer-close" id="btn-menu-close" aria-label="Fermer le menu">×</button>
       </div>
 
       <div>
-        <div class="nav-group-label">Paris Sportifs</div>
+        <div class="nav-group-label">Analyse des paris</div>
         <nav class="nav">
-          <button class="nav-btn active" data-view="live">
+          <button class="nav-btn active" data-view="live" data-title="Matchs & Cotes">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49M7.76 16.24a6 6 0 0 1 0-8.49M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14"/></svg>
-            Matchs & Cotes Live
+            Matchs & Cotes en direct
           </button>
-          <button class="nav-btn" data-view="value">
+          <button class="nav-btn" data-view="value" data-title="Pari Rentable & Mise">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
-            Value Bet & Kelly
+            Pari Rentable & Mise
           </button>
-          <button class="nav-btn" data-view="poisson">
+          <button class="nav-btn" data-view="poisson" data-title="Modèle Football">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3l3 5-3 4-3-4 3-5z"/><path d="M3.6 15l4.4-2 4 3 4-3 4.4 2"/></svg>
-            Football Poisson 1X2
+            Modèle Football (1-N-2)
           </button>
-          <button class="nav-btn" data-view="sims">
+          <button class="nav-btn" data-view="sims" data-title="Simulateur">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>
-            Simulateur & Props
+            Simulateur & Paris Joueurs
           </button>
-          <button class="nav-btn" data-view="novig">
+          <button class="nav-btn" data-view="novig" data-title="Vraies Cotes & Combiné">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h10M4 18h16"/><circle cx="17" cy="12" r="2"/></svg>
-            No-Vig & Combiné EV
+            Vraies Cotes & Combiné
           </button>
         </nav>
       </div>
 
       <div>
-        <div class="nav-group-label">Suivi & Outils IA</div>
+        <div class="nav-group-label">Suivi & Aide</div>
         <nav class="nav">
-          <button class="nav-btn" data-view="tracker">
+          <button class="nav-btn" data-view="tracker" data-title="Journal & Risque">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>
-            Journal ROI & Backtest
+            Journal & Risque
           </button>
-          <button class="nav-btn" data-view="mcp">
+          <button class="nav-btn" data-view="bayes" data-title="Ajustement & IA">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
-            Bayésien & Serveur MCP
+            Ajustement & Connexion IA
+          </button>
+          <button class="nav-btn" data-view="guide" data-title="Guide d'utilisation">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            Guide d'utilisation
           </button>
         </nav>
       </div>
 
       <div class="sidebar-footer">
-        <div><span class="status-dot"></span><strong>Cotes Live actives</strong></div>
-        <div class="dim" style="margin-top:4px;">ESPN / DraftKings · Client-side HTTPS</div>
+        <div><span class="status-dot"></span><strong>Cotes en direct actives</strong></div>
+        <div class="dim" style="margin-top:4px;">Données ESPN / DraftKings · En ligne</div>
       </div>
     </aside>
 
     <main class="main">
-      <!-- 1. LIVE MATCHES & ODDS -->
+      <!-- 1. MATCHS & COTES EN DIRECT -->
       <section class="view active" id="view-live">
         <div class="topbar">
           <div>
             <h1>Matchs & Cotes en direct</h1>
-            <p>Scores, cotes décimales, marge (<span class="mono">Vig %</span>) et mouvement ouverture→actuel via l'API publique ESPN / DraftKings.</p>
+            <p>Scores, cotes décimales, marge du site <button class="help-btn" data-term="marge" aria-label="Aide marge">?</button> et évolution des cotes <button class="help-btn" data-term="mouvement" aria-label="Aide mouvement">?</button>. Appuie sur une cote pour l'analyser.</p>
           </div>
           <button class="btn btn-primary btn-sm" id="btn-refresh-live">Actualiser</button>
         </div>
@@ -81,8 +101,8 @@
         <div class="league-pills" id="league-pills">
           <button class="pill active" data-league="soccer/fra.1">Ligue 1</button>
           <button class="pill" data-league="soccer/eng.1">Premier League</button>
-          <button class="pill" data-league="soccer/uefa.champions">Champions League</button>
-          <button class="pill" data-league="soccer/esp.1">La Liga</button>
+          <button class="pill" data-league="soccer/uefa.champions">Ligue des Champions</button>
+          <button class="pill" data-league="soccer/esp.1">Liga</button>
           <button class="pill" data-league="soccer/ita.1">Serie A</button>
           <button class="pill" data-league="soccer/ger.1">Bundesliga</button>
           <button class="pill" data-league="football/nfl">NFL</button>
@@ -94,69 +114,69 @@
         <div class="match-grid" id="matches-container"></div>
       </section>
 
-      <!-- 2. VALUE BET & KELLY (DECIMAL ODDS) -->
+      <!-- 2. PARI RENTABLE & MISE (KELLY) -->
       <section class="view" id="view-value">
         <div class="topbar">
           <div>
-            <h1>Value Bet & Kelly (Cotes Décimales)</h1>
-            <p>Calcule ton <span class="mono">EV% = p × cote − 1</span>, ta cote juste (<span class="mono">1/p</span>) et ta mise optimale en <strong>%</strong>, <strong>Unités (u)</strong> et <strong>€</strong> (<span class="mono">pdf/1 §03, §11-13</span>).</p>
+            <h1>Pari Rentable & Mise Idéale</h1>
+            <p>Compare la cote du site avec ton estimation pour savoir si le pari vaut le coup et combien miser.</p>
           </div>
-          <span class="badge badge-emerald" id="vb-badge">VALUE</span>
+          <span class="badge badge-emerald" id="vb-badge">RENTABLE</span>
         </div>
 
         <div class="grid-asym">
           <div class="card">
-            <div class="card-header"><h3 class="card-title">Paramètres du pari</h3></div>
+            <div class="card-header"><h3 class="card-title">Détails du pari</h3></div>
             <div class="field">
-              <label>Match / Sélection</label>
+              <label><span class="label-wrap">Match / Choix</span></label>
               <input type="text" id="vb-label" value="PSG vs OM — Victoire PSG (1)" />
             </div>
             <div class="field-row">
               <div class="field">
-                <label>Cote décimale</label>
+                <label><span class="label-wrap">Cote décimale <button class="help-btn" data-term="cote_decimale">?</button></span></label>
                 <input type="number" id="vb-odds" min="1.02" max="100" step="0.01" value="2.10" />
               </div>
               <div class="field">
-                <label>Cote américaine</label>
+                <label><span class="label-wrap">Cote américaine <button class="help-btn" data-term="cote_americaine">?</button></span></label>
                 <input type="number" id="vb-am" step="5" value="110" />
               </div>
             </div>
             <div class="field">
-              <label>Ma probabilité estimée <span class="mono text-emerald" id="lbl-vb-prob">54.0%</span></label>
+              <label><span class="label-wrap">Mes chances estimées <button class="help-btn" data-term="proba_estimee">?</button></span> <span class="mono text-emerald" id="lbl-vb-prob">54,0%</span></label>
               <input type="range" id="vb-prob-range" min="2" max="95" step="0.5" value="54" />
               <input type="number" id="vb-prob" min="1" max="99" step="0.5" value="54" style="margin-top:6px;" />
             </div>
             <div class="field-row">
-              <div class="field"><label>Erreur modèle (±)</label><input type="number" id="vb-err" min="0" max="20" step="0.5" value="2.0" /></div>
-              <div class="field"><label>Bankroll (€)</label><input type="number" id="vb-bk" min="10" step="50" value="1000" /></div>
+              <div class="field"><label><span class="label-wrap">Marge d'erreur (±) <button class="help-btn" data-term="erreur_modele">?</button></span></label><input type="number" id="vb-err" min="0" max="20" step="0.5" value="2.0" /></div>
+              <div class="field"><label><span class="label-wrap">Capital total (€) <button class="help-btn" data-term="capital">?</button></span></label><input type="number" id="vb-bk" min="10" step="50" value="1000" /></div>
             </div>
             <div class="field">
-              <label>Fraction de Kelly <span class="mono text-cyan" id="lbl-vb-km">0.25x (Quart)</span></label>
+              <label><span class="label-wrap">Prudence de mise (Kelly) <button class="help-btn" data-term="kelly">?</button></span> <span class="mono text-cyan" id="lbl-vb-km">0,25× (Quart)</span></label>
               <input type="range" id="vb-km" min="0.1" max="1.0" step="0.05" value="0.25" />
             </div>
             <div class="field-row">
-              <div class="field"><label>Plafond par pari (%)</label><input type="number" id="vb-cap" min="0.5" max="25" step="0.5" value="5.0" /></div>
-              <div class="field"><label>Valeur 1 Unité (%)</label><input type="number" id="vb-unit" min="0.25" max="10" step="0.25" value="1.0" /></div>
+              <div class="field"><label><span class="label-wrap">Limite max / pari (%)</span></label><input type="number" id="vb-cap" min="0.5" max="25" step="0.5" value="5.0" /></div>
+              <div class="field"><label><span class="label-wrap">1 unité vaut (%) <button class="help-btn" data-term="unite">?</button></span></label><input type="number" id="vb-unit" min="0.25" max="10" step="0.25" value="1.0" /></div>
             </div>
             <div class="field">
-              <label>Cote de clôture (optionnel, pour CLV)</label>
-              <input type="number" id="vb-close" min="1.02" step="0.01" placeholder="ex: 1.95" />
+              <label><span class="label-wrap">Cote juste à la clôture (facultatif) <button class="help-btn" data-term="clv">?</button></span></label>
+              <input type="number" id="vb-close" min="1.02" step="0.01" placeholder="ex : 1.95" />
             </div>
-            <button class="btn btn-primary btn-block" id="btn-log-bet">+ Enregistrer ce pari dans le Journal</button>
+            <button class="btn btn-primary btn-block" id="btn-log-bet">+ Ajouter ce pari au Journal</button>
           </div>
 
           <div>
             <div class="kpi-grid">
-              <div class="kpi"><div class="kpi-label">EV attendue</div><div class="kpi-val" id="kpi-vb-ev">—</div><div class="kpi-note" id="kpi-vb-edge">Edge: —</div></div>
-              <div class="kpi"><div class="kpi-label">Cote juste (No-Vig)</div><div class="kpi-val text-violet" id="kpi-vb-fair">—</div><div class="kpi-note" id="kpi-vb-imp">Implicite book: —</div></div>
+              <div class="kpi"><div class="kpi-label">Gain moyen attendu <button class="help-btn" data-term="ev">?</button></div><div class="kpi-val" id="kpi-vb-ev">—</div><div class="kpi-note" id="kpi-vb-edge">Écart : —</div></div>
+              <div class="kpi"><div class="kpi-label">Cote juste <button class="help-btn" data-term="cote_juste">?</button></div><div class="kpi-val text-violet" id="kpi-vb-fair">—</div><div class="kpi-note" id="kpi-vb-imp">Cote du site : —</div></div>
               <div class="kpi"><div class="kpi-label">Mise conseillée</div><div class="kpi-val text-emerald" id="kpi-vb-stake">—</div><div class="kpi-note" id="kpi-vb-euro">— € · — u</div></div>
-              <div class="kpi"><div class="kpi-label">Full Kelly / CLV</div><div class="kpi-val text-cyan" id="kpi-vb-fk">—</div><div class="kpi-note" id="kpi-vb-clv">CLV: —</div></div>
+              <div class="kpi"><div class="kpi-label">Kelly plein / Clôture</div><div class="kpi-val text-cyan" id="kpi-vb-fk">—</div><div class="kpi-note" id="kpi-vb-clv">Écart clôture : —</div></div>
             </div>
 
             <div class="card" style="margin-bottom:16px;">
               <div class="card-header">
                 <div>
-                  <h3 class="card-title">Filtre anti-bruit (Edge vs Erreur modèle)</h3>
+                  <h3 class="card-title">Vérification : vrai avantage ou simple hasard ? <button class="help-btn" data-term="edge">?</button></h3>
                   <p class="card-sub" id="vb-reason">—</p>
                 </div>
                 <span class="mono muted" id="vb-gate-lbl">—</span>
@@ -170,8 +190,8 @@
             <div class="card">
               <div class="card-header">
                 <div>
-                  <h3 class="card-title">Courbe de croissance logarithmique de Kelly</h3>
-                  <p class="card-sub">Point vert = ta mise conseillée · Point ambre = Full Kelly (variance extrême au-delà).</p>
+                  <h3 class="card-title">Courbe de risque selon ta mise <button class="help-btn" data-term="courbe_kelly">?</button></h3>
+                  <p class="card-sub">Point vert = ta mise · Point orange = maximum théorique (au-delà, tu prends trop de risques).</p>
                 </div>
               </div>
               <div class="chart-wrap"><canvas id="chart-kelly"></canvas></div>
@@ -180,37 +200,37 @@
         </div>
       </section>
 
-      <!-- 3. FOOTBALL POISSON / DIXON-COLES -->
+      <!-- 3. MODÈLE FOOTBALL (POISSON) -->
       <section class="view" id="view-poisson">
         <div class="topbar">
           <div>
-            <h1>Modèle Football — Poisson & Dixon-Coles</h1>
-            <p>Transforme tes buts attendus (<span class="mono">xG / λ</span>) en probabilités exactes <strong>1X2</strong>, <strong>Over/Under 2.5</strong>, <strong>BTTS</strong>, <strong>Draw No Bet</strong> et matrice des scores.</p>
+            <h1>Modèle Football (1 - N - 2)</h1>
+            <p>Indique combien de buts tu attends pour chaque équipe <button class="help-btn" data-term="xg">?</button> : l'outil calcule toutes les probabilités exactes et cotes justes.</p>
           </div>
         </div>
 
         <div class="grid-asym">
           <div class="card">
-            <div class="card-header"><h3 class="card-title">Buts attendus (xG)</h3></div>
+            <div class="card-header"><h3 class="card-title">Buts attendus par équipe</h3></div>
             <div class="field-row">
               <div class="field"><label>Domicile</label><input type="text" id="po-home" value="PSG" /></div>
               <div class="field"><label>Extérieur</label><input type="text" id="po-away" value="Marseille" /></div>
             </div>
             <div class="field">
-              <label>λ Domicile (xG) <span class="mono text-emerald" id="lbl-po-lh">1.95</span></label>
+              <label><span class="label-wrap">Buts attendus dom. <button class="help-btn" data-term="xg">?</button></span> <span class="mono text-emerald" id="lbl-po-lh">1,95</span></label>
               <input type="range" id="po-lh" min="0.2" max="4.5" step="0.05" value="1.95" />
             </div>
             <div class="field">
-              <label>λ Extérieur (xG) <span class="mono text-violet" id="lbl-po-la">1.10</span></label>
+              <label><span class="label-wrap">Buts attendus ext. <button class="help-btn" data-term="xg">?</button></span> <span class="mono text-violet" id="lbl-po-la">1,10</span></label>
               <input type="range" id="po-la" min="0.2" max="4.5" step="0.05" value="1.10" />
             </div>
             <div class="field">
-              <label>Ajustement Dixon-Coles (ρ) <span class="mono muted" id="lbl-po-rho">-0.05</span></label>
+              <label><span class="label-wrap">Correction petits scores <button class="help-btn" data-term="dixon_coles">?</button></span> <span class="mono muted" id="lbl-po-rho">-0,05</span></label>
               <input type="range" id="po-rho" min="-0.20" max="0.15" step="0.01" value="-0.05" />
             </div>
 
-            <div style="margin-top:16px;">
-              <div class="kpi-label" style="margin-bottom:8px;">Top 6 scores exacts</div>
+            <div style="margin-top:14px;">
+              <div class="kpi-label" style="margin-bottom:8px;">6 scores les plus probables</div>
               <div id="po-top-scores" class="grid-3"></div>
             </div>
           </div>
@@ -218,33 +238,33 @@
           <div>
             <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);">
               <div class="kpi" style="cursor:pointer;" id="po-card-1">
-                <div class="kpi-label">1 — Victoire dom.</div>
+                <div class="kpi-label">1 — Domicile gagne</div>
                 <div class="kpi-val text-emerald" id="po-p1">—</div>
-                <div class="kpi-note" id="po-o1">Cote juste: — · Cliquer → Value Bet</div>
+                <div class="kpi-note" id="po-o1">Cote juste : —</div>
               </div>
               <div class="kpi" style="cursor:pointer;" id="po-card-x">
-                <div class="kpi-label">X — Match nul</div>
+                <div class="kpi-label">N — Match nul</div>
                 <div class="kpi-val text-amber" id="po-px">—</div>
-                <div class="kpi-note" id="po-ox">Cote juste: — · Cliquer → Value Bet</div>
+                <div class="kpi-note" id="po-ox">Cote juste : —</div>
               </div>
               <div class="kpi" style="cursor:pointer;" id="po-card-2">
-                <div class="kpi-label">2 — Victoire ext.</div>
+                <div class="kpi-label">2 — Extérieur gagne</div>
                 <div class="kpi-val text-violet" id="po-p2">—</div>
-                <div class="kpi-note" id="po-o2">Cote juste: — · Cliquer → Value Bet</div>
+                <div class="kpi-note" id="po-o2">Cote juste : —</div>
               </div>
             </div>
 
             <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);">
-              <div class="kpi" style="cursor:pointer;" id="po-card-o25"><div class="kpi-label">Over 2.5 buts</div><div class="kpi-val" style="font-size:18px;" id="po-o25">—</div><div class="kpi-note" id="po-fo25">—</div></div>
-              <div class="kpi"><div class="kpi-label">Under 2.5 buts</div><div class="kpi-val" style="font-size:18px;" id="po-u25">—</div><div class="kpi-note" id="po-fu25">—</div></div>
-              <div class="kpi" style="cursor:pointer;" id="po-card-btts"><div class="kpi-label">BTTS (Oui)</div><div class="kpi-val text-cyan" style="font-size:18px;" id="po-btts">—</div><div class="kpi-note" id="po-fbtts">—</div></div>
-              <div class="kpi"><div class="kpi-label">DNB Dom.</div><div class="kpi-val" style="font-size:18px;" id="po-dnb">—</div><div class="kpi-note" id="po-fdnb">—</div></div>
+              <div class="kpi" style="cursor:pointer;" id="po-card-o25"><div class="kpi-label">Plus de 2,5 buts <button class="help-btn" data-term="plus_moins">?</button></div><div class="kpi-val" style="font-size:18px;" id="po-o25">—</div><div class="kpi-note" id="po-fo25">—</div></div>
+              <div class="kpi"><div class="kpi-label">Moins de 2,5 buts</div><div class="kpi-val" style="font-size:18px;" id="po-u25">—</div><div class="kpi-note" id="po-fu25">—</div></div>
+              <div class="kpi" style="cursor:pointer;" id="po-card-btts"><div class="kpi-label">2 équipes marquent <button class="help-btn" data-term="btts">?</button></div><div class="kpi-val text-cyan" style="font-size:18px;" id="po-btts">—</div><div class="kpi-note" id="po-fbtts">—</div></div>
+              <div class="kpi"><div class="kpi-label">Remb. si nul (dom.) <button class="help-btn" data-term="dnb">?</button></div><div class="kpi-val" style="font-size:18px;" id="po-dnb">—</div><div class="kpi-note" id="po-fdnb">—</div></div>
             </div>
 
             <div class="card">
               <div class="card-header">
-                <h3 class="card-title">Heatmap des scores exacts (0 à 5 buts)</h3>
-                <span class="muted" style="font-size:12px;">Lignes = Domicile · Colonnes = Extérieur</span>
+                <h3 class="card-title">Tableau des scores exacts (0 à 5 buts)</h3>
+                <span class="muted" style="font-size:11.5px;">Lignes : Domicile · Colonnes : Extérieur</span>
               </div>
               <div class="table-wrap" id="po-heatmap"></div>
             </div>
@@ -252,32 +272,32 @@
         </div>
       </section>
 
-      <!-- 4. SPORTS SIMULATOR & PROPS -->
+      <!-- 4. SIMULATEUR & PARIS JOUEURS -->
       <section class="view" id="view-sims">
         <div class="topbar">
           <div>
-            <h1>Simulateur Matchs & Player Props (Monte Carlo)</h1>
-            <p>10 000 tirages corrélés pour NBA / NFL / sports US et lignes joueurs (<span class="mono">pdf/2 §03</span>).</p>
+            <h1>Simulateur de Matchs & Paris Joueurs</h1>
+            <p>Joue le match des milliers de fois virtuellement <button class="help-btn" data-term="monte_carlo">?</button> pour estimer les vraies chances de passer un écart ou un score joueur.</p>
           </div>
         </div>
 
         <div class="grid-2">
           <div class="card">
             <div class="card-header">
-              <h3 class="card-title">Simulation de Match</h3>
-              <button class="btn btn-primary btn-sm" id="btn-gs-vb">→ Value Bet</button>
+              <h3 class="card-title">Simulation d'un match</h3>
+              <button class="btn btn-primary btn-sm" id="btn-gs-vb">→ Vérifier la cote</button>
             </div>
             <div class="field-row">
-              <div class="field"><label>Domicile</label><input type="text" id="gs-home" value="Lions" /></div>
-              <div class="field"><label>Extérieur</label><input type="text" id="gs-away" value="Bears" /></div>
+              <div class="field"><label>Équipe domicile</label><input type="text" id="gs-home" value="Lions" /></div>
+              <div class="field"><label>Équipe extérieur</label><input type="text" id="gs-away" value="Bears" /></div>
             </div>
             <div class="field-row">
               <div class="field"><label>Score moy. dom.</label><input type="number" id="gs-hmean" step="0.5" value="27.5" /></div>
               <div class="field"><label>Score moy. ext.</label><input type="number" id="gs-amean" step="0.5" value="21.0" /></div>
             </div>
             <div class="field-row">
-              <div class="field"><label>Écart-type (σ)</label><input type="number" id="gs-std" step="0.5" value="10.5" /></div>
-              <div class="field"><label>Spread / Total</label>
+              <div class="field"><label><span class="label-wrap">Variation habituelle <button class="help-btn" data-term="ecart_type">?</button></span></label><input type="number" id="gs-std" step="0.5" value="10.5" /></div>
+              <div class="field"><label><span class="label-wrap">Handicap <button class="help-btn" data-term="handicap">?</button> / Total</span></label>
                 <div style="display:flex; gap:6px;">
                   <input type="number" id="gs-spread" step="0.5" value="-2.5" />
                   <input type="number" id="gs-total" step="0.5" value="47.5" />
@@ -285,42 +305,42 @@
               </div>
             </div>
             <div class="grid-3" style="margin-bottom:12px;">
-              <div class="kpi"><div class="kpi-label">P(Win dom.)</div><div class="kpi-val text-emerald" style="font-size:18px;" id="kpi-gs-win">—</div></div>
-              <div class="kpi"><div class="kpi-label">P(Cover)</div><div class="kpi-val text-violet" style="font-size:18px;" id="kpi-gs-cov">—</div></div>
-              <div class="kpi"><div class="kpi-label">P(Over)</div><div class="kpi-val text-cyan" style="font-size:18px;" id="kpi-gs-ovr">—</div></div>
+              <div class="kpi"><div class="kpi-label">Victoire dom.</div><div class="kpi-val text-emerald" style="font-size:17px;" id="kpi-gs-win">—</div></div>
+              <div class="kpi"><div class="kpi-label">Passe handicap</div><div class="kpi-val text-violet" style="font-size:17px;" id="kpi-gs-cov">—</div></div>
+              <div class="kpi"><div class="kpi-label">Au-dessus total</div><div class="kpi-val text-cyan" style="font-size:17px;" id="kpi-gs-ovr">—</div></div>
             </div>
             <div class="chart-wrap"><canvas id="chart-game"></canvas></div>
           </div>
 
           <div class="card">
             <div class="card-header">
-              <h3 class="card-title">Simulation Player Prop</h3>
-              <button class="btn btn-primary btn-sm" id="btn-ps-vb">→ Value Bet</button>
+              <h3 class="card-title">Pari sur un joueur <button class="help-btn" data-term="pari_joueur">?</button></h3>
+              <button class="btn btn-primary btn-sm" id="btn-ps-vb">→ Vérifier la cote</button>
             </div>
             <div class="field-row">
               <div class="field"><label>Joueur</label><input type="text" id="ps-player" value="CeeDee Lamb" /></div>
-              <div class="field"><label>Statistique</label><input type="text" id="ps-stat" value="receiving_yards" /></div>
+              <div class="field"><label>Statistique (ex : points)</label><input type="text" id="ps-stat" value="yards reçus" /></div>
             </div>
             <div class="field-row">
-              <div class="field"><label>Ligne bookmaker</label><input type="number" id="ps-line" step="0.5" value="91.5" /></div>
-              <div class="field"><label>Projection moy.</label><input type="number" id="ps-mean" step="0.5" value="102.0" /></div>
+              <div class="field"><label>Seuil du site</label><input type="number" id="ps-line" step="0.5" value="91.5" /></div>
+              <div class="field"><label>Ta moyenne attendue</label><input type="number" id="ps-mean" step="0.5" value="102.0" /></div>
             </div>
-            <div class="field"><label>Écart-type (σ)</label><input type="number" id="ps-std" step="1" min="1" value="22.0" /></div>
+            <div class="field"><label><span class="label-wrap">Variation habituelle <button class="help-btn" data-term="ecart_type">?</button></span></label><input type="number" id="ps-std" step="1" min="1" value="22.0" /></div>
             <div class="grid-2" style="margin-bottom:12px;">
-              <div class="kpi"><div class="kpi-label">P(Over)</div><div class="kpi-val text-emerald" style="font-size:19px;" id="kpi-ps-over">—</div></div>
-              <div class="kpi"><div class="kpi-label">P(Under)</div><div class="kpi-val text-rose" style="font-size:19px;" id="kpi-ps-under">—</div></div>
+              <div class="kpi"><div class="kpi-label">Au-dessus (Plus)</div><div class="kpi-val text-emerald" style="font-size:19px;" id="kpi-ps-over">—</div></div>
+              <div class="kpi"><div class="kpi-label">En dessous (Moins)</div><div class="kpi-val text-rose" style="font-size:19px;" id="kpi-ps-under">—</div></div>
             </div>
             <div class="chart-wrap"><canvas id="chart-prop"></canvas></div>
           </div>
         </div>
       </section>
 
-      <!-- 5. NO-VIG & PARLAY EV -->
+      <!-- 5. VRAIES COTES (SANS MARGE) & COMBINÉ -->
       <section class="view" id="view-novig">
         <div class="topbar">
           <div>
-            <h1>No-Vig (Proportionnel & Power) & Combiné EV</h1>
-            <p>Retire la marge bookmaker sur 2 ou 3 issues (1X2 Football) et vérifie l'EV réelle d'un pari combiné.</p>
+            <h1>Vraies Cotes (sans marge) & Combiné</h1>
+            <p>Retire la commission du site de paris <button class="help-btn" data-term="marge">?</button> et vérifie si un pari combiné <button class="help-btn" data-term="combine">?</button> est vraiment rentable.</p>
           </div>
         </div>
 
@@ -328,10 +348,10 @@
           <div class="card">
             <div class="card-header">
               <div>
-                <h3 class="card-title">Calculateur No-Vig (Cotes Décimales)</h3>
-                <p class="card-sub">La méthode <strong>Power</strong> corrige le Favorite-Longshot Bias (<span class="mono">pdf/1 §06</span>).</p>
+                <h3 class="card-title">Retirer la marge du site <button class="help-btn" data-term="methode_puissance">?</button></h3>
+                <p class="card-sub">Entre les 2 ou 3 cotes du match (1, N, 2) pour voir les vraies probabilités.</p>
               </div>
-              <button class="btn btn-sm" id="btn-add-odd">+ Issue</button>
+              <button class="btn btn-sm" id="btn-add-odd">+ Choix</button>
             </div>
             <div id="novig-inputs"></div>
             <div id="novig-output" style="margin-top:12px;"></div>
@@ -340,46 +360,46 @@
           <div class="card">
             <div class="card-header">
               <div>
-                <h3 class="card-title">Analyseur de Combiné (Parlay EV)</h3>
-                <p class="card-sub">Vérifie si la cote boostée / combinée bat vraiment le produit des probas.</p>
+                <h3 class="card-title">Vérificateur de combiné <button class="help-btn" data-term="combine">?</button></h3>
+                <p class="card-sub">Additionne tes matchs et compare la cote totale à la vraie cote juste.</p>
               </div>
-              <button class="btn btn-sm" id="btn-add-leg">+ Sélection</button>
+              <button class="btn btn-sm" id="btn-add-leg">+ Match</button>
             </div>
             <div id="parlay-inputs"></div>
             <div id="parlay-output" style="margin-top:12px;"></div>
             <div class="alert alert-amber" style="margin-top:12px; margin-bottom:0;">
-              <strong>Attention corrélation :</strong> Si deux sélections viennent du même match (ex. PSG gagne + Mbappé marque), l'hypothèse d'indépendance est fausse — baisse ta mise.
+              <strong>Attention aux paris liés :</strong> Si deux choix viennent du même match (ex : victoire PSG + but de l'attaquant), leurs résultats sont liés. Ce calcul suppose des matchs indépendants.
             </div>
           </div>
         </div>
       </section>
 
-      <!-- 6. TRACKER ROI/CLV & BACKTEST -->
+      <!-- 6. JOURNAL & RISQUE -->
       <section class="view" id="view-tracker">
         <div class="topbar">
           <div>
-            <h1>Journal ROI / Yield / CLV & Backtest Monte Carlo</h1>
-            <p>Suivi persistant de tes paris (sauvegardé dans ton navigateur) + validation statistique (<span class="mono">pdf/1 §05-10</span>).</p>
+            <h1>Journal de suivi & Risque</h1>
+            <p>Suis tes vrais résultats (sauvegardés automatiquement sur cet appareil) et mesure les risques de mauvaises séries.</p>
           </div>
           <div style="display:flex; gap:8px;">
-            <button class="btn btn-sm" id="btn-export-bets">Exporter JSON</button>
+            <button class="btn btn-sm" id="btn-export-bets">Exporter</button>
             <button class="btn btn-rose btn-sm" id="btn-clear-bets">Vider</button>
           </div>
         </div>
 
         <div class="kpi-grid">
-          <div class="kpi"><div class="kpi-label">Profit Net</div><div class="kpi-val" id="tr-profit">0.00 €</div><div class="kpi-note" id="tr-units">0.00 u · 0 paris réglés</div></div>
-          <div class="kpi"><div class="kpi-label">Yield (ROI / mise)</div><div class="kpi-val" id="tr-yield">—</div><div class="kpi-note" id="tr-winrate">Win rate: —</div></div>
-          <div class="kpi"><div class="kpi-label">CLV moyenne</div><div class="kpi-val text-cyan" id="tr-clv">—</div><div class="kpi-note">Objectif &gt; +1.5%</div></div>
-          <div class="kpi"><div class="kpi-label">Brier Score</div><div class="kpi-val text-violet" id="tr-brier">—</div><div class="kpi-note">Référence 50%: 0.250</div></div>
+          <div class="kpi"><div class="kpi-label">Bénéfice net</div><div class="kpi-val" id="tr-profit">0,00 €</div><div class="kpi-note" id="tr-units">0,00 u · 0 réglé(s)</div></div>
+          <div class="kpi"><div class="kpi-label">Rentabilité <button class="help-btn" data-term="yield">?</button></div><div class="kpi-val" id="tr-yield">—</div><div class="kpi-note" id="tr-winrate">Taux réussite : —</div></div>
+          <div class="kpi"><div class="kpi-label">Battre la clôture <button class="help-btn" data-term="clv">?</button></div><div class="kpi-val text-cyan" id="tr-clv">—</div><div class="kpi-note">Objectif : &gt; +1,5%</div></div>
+          <div class="kpi"><div class="kpi-label">Précision (Brier) <button class="help-btn" data-term="brier">?</button></div><div class="kpi-val text-violet" id="tr-brier">—</div><div class="kpi-note">Hasard (50%) = 0,250</div></div>
         </div>
 
         <div class="card" style="margin-bottom:18px;">
-          <div class="card-header"><h3 class="card-title">Historique des paris enregistrés</h3></div>
+          <div class="card-header"><h3 class="card-title">Mes paris enregistrés</h3></div>
           <div class="table-wrap">
             <table>
               <thead>
-                <tr><th>Match / Pari</th><th>Cote</th><th>Ma Proba</th><th>EV%</th><th>Mise</th><th>CLV%</th><th>Résultat</th></tr>
+                <tr><th>Match / Choix</th><th>Cote</th><th>Mes %</th><th>Gain att.</th><th>Mise</th><th>Clôture</th><th>Résultat</th></tr>
               </thead>
               <tbody id="tracker-tbody"></tbody>
             </table>
@@ -389,62 +409,62 @@
         <div class="card">
           <div class="card-header">
             <div>
-              <h3 class="card-title">Simulateur de variance Monte Carlo (Drawdown 1-sur-20)</h3>
-              <p class="card-sub">Teste ta stratégie avant d'augmenter la taille de tes mises (<span class="mono">pdf/1 §10</span>).</p>
+              <h3 class="card-title">Simulation des mauvaises séries <button class="help-btn" data-term="drawdown">?</button></h3>
+              <p class="card-sub">Vérifie jusqu'où ton capital peut chuter même si tu es un bon parieur.</p>
             </div>
-            <button class="btn btn-primary btn-sm" id="btn-run-mc">Simuler 1 000 parcours</button>
+            <button class="btn btn-primary btn-sm" id="btn-run-mc">Lancer 600 scénarios</button>
           </div>
           <div class="grid-4" style="margin-bottom:14px;">
-            <div class="field" style="margin:0;"><label>Win rate (%)</label><input type="number" id="mc-wr" value="55" min="10" max="90" /></div>
+            <div class="field" style="margin:0;"><label>Réussite (%)</label><input type="number" id="mc-wr" value="55" min="10" max="90" /></div>
             <div class="field" style="margin:0;"><label>Cote moy.</label><input type="number" id="mc-odd" value="1.95" step="0.05" min="1.1" /></div>
-            <div class="field" style="margin:0;"><label>Mise (% bankroll)</label><input type="number" id="mc-stake" value="2.0" step="0.5" min="0.2" max="15" /></div>
-            <div class="field" style="margin:0;"><label>Nombre de paris</label><input type="number" id="mc-n" value="300" step="50" min="50" max="1000" /></div>
+            <div class="field" style="margin:0;"><label>Mise (%)</label><input type="number" id="mc-stake" value="2.0" step="0.5" min="0.2" max="15" /></div>
+            <div class="field" style="margin:0;"><label>Nb de paris</label><input type="number" id="mc-n" value="300" step="50" min="50" max="1000" /></div>
           </div>
           <div class="grid-3" style="margin-bottom:12px;">
-            <div class="kpi"><div class="kpi-label">Médiane finale</div><div class="kpi-val text-emerald" id="mc-med">—</div></div>
-            <div class="kpi"><div class="kpi-label">Pire 5% (P5)</div><div class="kpi-val" id="mc-p5">—</div></div>
-            <div class="kpi"><div class="kpi-label">Drawdown 1-sur-20</div><div class="kpi-val text-amber" id="mc-dd">—</div></div>
+            <div class="kpi"><div class="kpi-label">Résultat moyen</div><div class="kpi-val text-emerald" id="mc-med">—</div></div>
+            <div class="kpi"><div class="kpi-label">Scénario pessimiste</div><div class="kpi-val" id="mc-p5">—</div></div>
+            <div class="kpi"><div class="kpi-label">Pire chute (1/20) <button class="help-btn" data-term="drawdown">?</button></div><div class="kpi-val text-amber" id="mc-dd">—</div></div>
           </div>
           <div class="chart-wrap"><canvas id="chart-mc"></canvas></div>
         </div>
       </section>
 
-      <!-- 7. BAYESIAN & MCP -->
-      <section class="view" id="view-mcp">
+      <!-- 7. AJUSTEMENT BAYÉSIEN & IA -->
+      <section class="view" id="view-bayes">
         <div class="topbar">
           <div>
-            <h1>Mise à jour Bayésienne, Beta Shrinkage & Serveur MCP</h1>
-            <p>Ajuste tes probabilités avant de parier (<span class="mono">pdf/1 §04</span>) et connecte le moteur complet à Claude / Cursor / Antigravity (<span class="mono">pdf/2</span>).</p>
+            <h1>Ajustement des chances & Connexion IA</h1>
+            <p>Mets à jour une probabilité quand une nouvelle tombe (blessure, météo…) ou branche cet outil à ton assistant IA.</p>
           </div>
         </div>
 
         <div class="grid-2" style="margin-bottom:18px;">
           <div class="card">
             <div class="card-header">
-              <h3 class="card-title">Bayésien (log-odds)</h3>
-              <button class="btn btn-sm" id="btn-add-ev">+ Preuve</button>
+              <h3 class="card-title">Mettre à jour selon les infos <button class="help-btn" data-term="bayesien">?</button></h3>
+              <button class="btn btn-sm" id="btn-add-ev">+ Info</button>
             </div>
-            <div class="field" style="max-width:220px;"><label>Base rate (%)</label><input type="number" id="by-base" value="45" min="1" max="99" /></div>
+            <div class="field" style="max-width:240px;"><label>Probabilité de départ (%)</label><input type="number" id="by-base" value="45" min="1" max="99" /></div>
             <div id="by-inputs"></div>
             <div class="grid-2" style="margin-top:10px;">
-              <div class="kpi"><div class="kpi-label">Postérieur</div><div class="kpi-val text-emerald" id="by-post">—</div></div>
-              <div class="kpi"><button class="btn btn-primary btn-sm btn-block" id="btn-by-vb" style="margin-top:8px;">→ Value Bet</button></div>
+              <div class="kpi"><div class="kpi-label">Chances mises à jour</div><div class="kpi-val text-emerald" id="by-post">—</div></div>
+              <div class="kpi"><button class="btn btn-primary btn-sm btn-block" id="btn-by-vb" style="margin-top:8px;">→ Vérifier la cote</button></div>
             </div>
           </div>
 
           <div class="card">
-            <div class="card-header"><h3 class="card-title">Beta Shrinkage (Tipster / Équipe)</h3></div>
+            <div class="card-header"><h3 class="card-title">Corriger les petites séries <button class="help-btn" data-term="beta">?</button></h3></div>
             <div class="field-row">
               <div class="field"><label>Paris gagnés</label><input type="number" id="bt-w" value="7" min="0" /></div>
               <div class="field"><label>Paris perdus</label><input type="number" id="bt-l" value="3" min="0" /></div>
             </div>
             <div class="field-row">
-              <div class="field"><label>Prior α</label><input type="number" id="bt-a" value="2" min="0.5" step="0.5" /></div>
-              <div class="field"><label>Prior β</label><input type="number" id="bt-b" value="2" min="0.5" step="0.5" /></div>
+              <div class="field"><label>Prudence (victoires fict.)</label><input type="number" id="bt-a" value="2" min="0.5" step="0.5" /></div>
+              <div class="field"><label>Prudence (défaites fict.)</label><input type="number" id="bt-b" value="2" min="0.5" step="0.5" /></div>
             </div>
             <div class="grid-2" style="margin-top:10px;">
-              <div class="kpi"><div class="kpi-label">Win rate brut</div><div class="kpi-val muted" id="bt-raw">—</div></div>
-              <div class="kpi"><div class="kpi-label">Win rate ajusté</div><div class="kpi-val text-violet" id="bt-shrunk">—</div></div>
+              <div class="kpi"><div class="kpi-label">Taux brut</div><div class="kpi-val muted" id="bt-raw">—</div></div>
+              <div class="kpi"><div class="kpi-label">Taux réaliste</div><div class="kpi-val text-violet" id="bt-shrunk">—</div></div>
             </div>
           </div>
         </div>
@@ -452,10 +472,10 @@
         <div class="card">
           <div class="card-header">
             <div>
-              <h3 class="card-title">Connecteur MCP (14 outils Python)</h3>
-              <p class="card-sub">Colle ce bloc dans ta config Claude Desktop / Cursor / Antigravity.</p>
+              <h3 class="card-title">Brancher à une IA (Serveur MCP) <button class="help-btn" data-term="mcp">?</button></h3>
+              <p class="card-sub">Copie cette configuration dans Claude Desktop, Cursor ou Antigravity pour utiliser les 14 outils en discutant.</p>
             </div>
-            <button class="btn btn-primary btn-sm" id="btn-copy-mcp">Copier JSON</button>
+            <button class="btn btn-primary btn-sm" id="btn-copy-mcp">Copier le bloc</button>
           </div>
           <pre class="code-block" id="mcp-pre">{
   "mcpServers": {
@@ -464,14 +484,123 @@
     }
   }
 }</pre>
-          <div class="grid-3" style="margin-top:14px;">
-            <div class="kpi"><div class="kpi-label">Football</div><div class="mono text-emerald" style="font-size:12px;">predict_soccer_match</div></div>
-            <div class="kpi"><div class="kpi-label">Value Bet</div><div class="mono text-emerald" style="font-size:12px;">analyze_sports_value_bet</div></div>
-            <div class="kpi"><div class="kpi-label">Combiné & No-Vig</div><div class="mono text-emerald" style="font-size:12px;">analyze_sports_parlay · remove_sports_vig_power</div></div>
+        </div>
+      </section>
+
+      <!-- 8. GUIDE D'UTILISATION COMPLET -->
+      <section class="view" id="view-guide">
+        <div class="topbar">
+          <div>
+            <h1>Guide d'utilisation — Simple & clair</h1>
+            <p>Comprends chaque outil en 30 secondes, même si tu débutes complètement dans les paris sportifs.</p>
           </div>
+        </div>
+
+        <div class="alert alert-amber">
+          <strong>La règle d'or :</strong> Ne parie pas « parce qu'une équipe est forte ». Parie uniquement quand la <strong>cote proposée par le site est plus haute que la vraie cote juste</strong> du match. Appuie sur n'importe quel petit <strong>« ? »</strong> dans l'application pour voir une définition simple.
+        </div>
+
+        <details class="guide-item" open>
+          <summary>1. Matchs & Cotes en direct — Par où commencer ?</summary>
+          <div class="guide-body">
+            <p>Cet écran affiche les vrais matchs du jour (Ligue 1, Premier League, Ligue des Champions, NBA, NFL…) avec les cotes du moment et l'évolution depuis l'ouverture.</p>
+            <ol>
+              <li>Choisis ton championnat en haut (fais glisser les boutons sur iPhone).</li>
+              <li>Regarde la <strong>Marge du site</strong> : plus elle est basse (en vert, &lt; 5%), moins le site prend de commission.</li>
+              <li>Regarde les flèches sous une cote : si elle baisse (ex : ↘ 2.40 → 2.15), beaucoup de parieurs sérieux misent dessus.</li>
+              <li><strong>Appuie directement sur une cote</strong> pour l'envoyer dans « Pari Rentable & Mise ».</li>
+            </ol>
+          </div>
+        </details>
+
+        <details class="guide-item">
+          <summary>2. Pari Rentable & Mise — Combien dois-je miser ?</summary>
+          <div class="guide-body">
+            <p>C'est le cœur de l'application : il évite de perdre de l'argent sur des cotes trop basses ou de miser trop gros d'un seul coup.</p>
+            <ol>
+              <li>Entre la <strong>cote du site</strong> (ex : 2.10).</li>
+              <li>Règle <strong>« Mes chances estimées »</strong> (ex : si tu penses que l'équipe gagne 54 fois sur 100, mets 54%).</li>
+              <li>L'application t'indique aussitôt si le pari est <strong>RENTABLE</strong> (en vert) ou <strong>À ÉVITER</strong> (en rouge).</li>
+              <li>Elle calcule ta <strong>mise idéale en € et en unités</strong> grâce à une méthode prudente (<strong>Quart de Kelly</strong>).</li>
+            </ol>
+            <div class="guide-step-tip"><strong>Astuce débutant :</strong> Laisse toujours la prudence sur <strong>0,25× (Quart)</strong>. Tu gardes la croissance sans risquer de vider ton capital sur une mauvaise série.</div>
+          </div>
+        </details>
+
+        <details class="guide-item">
+          <summary>3. Modèle Football (1 - N - 2) — Estimer un match de foot</summary>
+          <div class="guide-body">
+            <p>Tu n'as pas besoin d'être mathématicien : estime juste combien de buts chaque équipe marque en moyenne sur ce match (ses <strong>buts attendus / xG</strong>).</p>
+            <ol>
+              <li>Par exemple : PSG à domicile = <strong>1,95</strong> but attendu, adversaire = <strong>1,10</strong>.</li>
+              <li>Le tableau affiche automatiquement les chances de <strong>1 (domicile)</strong>, <strong>N (nul)</strong>, <strong>2 (extérieur)</strong>, <strong>Plus/Moins de 2,5 buts</strong>, <strong>Les deux équipes marquent</strong> et les <strong>scores exacts</strong>.</li>
+              <li>Appuie sur n'importe quelle case pour tester la cote réelle du site dans « Pari Rentable & Mise ».</li>
+            </ol>
+          </div>
+        </details>
+
+        <details class="guide-item">
+          <summary>4. Simulateur & Paris Joueurs — Sports US & lignes joueurs</summary>
+          <div class="guide-body">
+            <p>Idéal pour le basket (NBA), le foot US (NFL) ou les paris individuels (points, passes, yards d'un joueur).</p>
+            <ul>
+              <li><strong>Simulation d'un match :</strong> entre les scores moyens attendus et la ligne de handicap (ex : -2,5 points). L'outil simule le match 6 000 fois pour montrer les barres vertes (gagnantes) et violettes (perdantes).</li>
+              <li><strong>Pari sur un joueur :</strong> compare le seuil proposé par le site (ex : 22,5 points) à la moyenne que tu attends pour ce joueur.</li>
+            </ul>
+          </div>
+        </details>
+
+        <details class="guide-item">
+          <summary>5. Vraies Cotes & Combiné — Repérer les pièges</summary>
+          <div class="guide-body">
+            <ul>
+              <li><strong>Retirer la marge :</strong> les sites de paris baissent toujours un peu les cotes pour garder une commission (ex : 5% à 8%). Cet outil te redonne les <strong>vraies probabilités réelles</strong> cachées derrière les cotes.</li>
+              <li><strong>Vérificateur de combiné :</strong> quand tu empiles plusieurs matchs, les commissions du site se multiplient entre elles. Vérifie ici si la cote finale reste vraiment avantageuse !</li>
+            </ul>
+          </div>
+        </details>
+
+        <details class="guide-item">
+          <summary>6. Journal & Risque — Savoir si tu progresses vraiment</summary>
+          <div class="guide-body">
+            <p>Gagner 2 paris d'affilée ne prouve rien : c'est souvent de la chance. Le journal enregistre tous tes paris sur ton téléphone ou ordinateur pour suivre la vérité sur la durée.</p>
+            <ul>
+              <li>Clique sur <strong>G</strong> (Gagné), <strong>P</strong> (Perdu) ou <strong>R</strong> (Remboursé) après chaque match.</li>
+              <li>Surveille surtout ta <strong>Rentabilité</strong> (Yield) et si tu arrives à <strong>battre la cote de clôture</strong> (CLV).</li>
+              <li>Utilise la <strong>Simulation des mauvaises séries</strong> en bas pour accepter à l'avance qu'une baisse temporaire de 20% à 30% est normale même en jouant bien.</li>
+            </ul>
+          </div>
+        </details>
+
+        <details class="guide-item">
+          <summary>7. Ajustement & Connexion IA</summary>
+          <div class="guide-body">
+            <ul>
+              <li><strong>Mettre à jour selon les infos :</strong> pars de ton estimation habituelle avant l'actualité, puis ajoute chaque fait concret (blessure, forme, cote qui baisse) pour obtenir une probabilité ajustée sans émotion.</li>
+              <li><strong>Corriger les petites séries :</strong> si un pronostiqueur gagne 7 paris sur 10, ce n'est probablement pas un génie à 70%. L'outil ramène ce score vers une valeur réaliste (64,3%).</li>
+              <li><strong>Connexion IA :</strong> sur ordinateur, tu peux relier le moteur Python à Claude ou Cursor pour poser tes questions en langage naturel.</li>
+            </ul>
+          </div>
+        </details>
+
+        <div class="card" style="margin-top:16px;">
+          <div class="card-header"><h3 class="card-title">Petit dictionnaire des termes utilisés</h3></div>
+          <div class="glossary-grid" id="glossary-grid"></div>
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- Fenêtre d'aide "?" (bottom sheet sur iPhone, modale centrée sur PC) -->
+  <div class="help-modal-backdrop" id="help-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
+    <div class="help-modal">
+      <div class="help-modal-head">
+        <h4 class="help-modal-title" id="help-modal-title">Définition</h4>
+        <button class="help-modal-close" id="help-modal-close" aria-label="Fermer">×</button>
+      </div>
+      <p class="help-modal-body" id="help-modal-body"></p>
+      <div class="help-modal-example" id="help-modal-example"></div>
+    </div>
   </div>
 
   <div class="toast" id="toast"></div>

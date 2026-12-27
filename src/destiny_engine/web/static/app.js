@@ -1,8 +1,168 @@
-/* Destiny Sports Engine — 100% Standalone Client-Side Quant Engine + Live ESPN/DraftKings Odds */
+/* Destiny Sports — Application 100% en français, optimisée iPhone + PC, infobulles "?" intégrées */
 
 const $ = (id) => document.getElementById(id);
 const STORAGE_KEY = "destiny_sports_bets_v1";
 
+/* ================= DICTIONNAIRE SIMPLE POUR LES "?" ================= */
+const GLOSSARY = {
+  marge: {
+    title: "Marge du site (Vig)",
+    body: "C'est la commission cachée prise par le site de paris sur chaque match. Pour cela, il propose des cotes légèrement plus basses que les vraies probabilités.",
+    example: "Exemple : si une pièce a 50% de chances de tomber sur Pile et Face, la vraie cote est 2,00 / 2,00. Un site qui affiche 1,90 / 1,90 garde environ 5,3% de marge."
+  },
+  mouvement: {
+    title: "Évolution de la cote",
+    body: "La flèche montre comment la cote a bougé entre son ouverture et maintenant. Une cote qui baisse signifie que beaucoup d'argent arrive dessus.",
+    example: "Exemple : « ↘ 2,40 » à côté de 2,15 veut dire que la cote a fortement baissé (signe fréquent d'une info importante ou de parieurs sérieux)."
+  },
+  cote_decimale: {
+    title: "Cote décimale (format européen)",
+    body: "C'est la cote classique utilisée en France. Elle indique combien tu récupères au total (mise comprise) pour 1 € misé si le pari gagne.",
+    example: "Exemple : 10 € misés sur une cote à 2,10 te rapportent 21,00 € au total, soit 11,00 € de bénéfice net."
+  },
+  cote_americaine: {
+    title: "Cote américaine (+150 / -110)",
+    body: "C'est le format utilisé aux États-Unis. L'application la convertit automatiquement en cote décimale française.",
+    example: "Exemple : +150 = 2,50 en décimal (tu gagnes 150 € pour 100 € misés). -200 = 1,50 (il faut miser 200 € pour gagner 100 €)."
+  },
+  proba_estimee: {
+    title: "Mes chances estimées (%)",
+    body: "C'est ton estimation réaliste du nombre de fois que ce pari passerait si on rejouait exactement le même match 100 fois.",
+    example: "Exemple : 54% veut dire que tu estimes que l'équipe gagne 54 fois sur 100 (soit un peu plus d'une fois sur deux)."
+  },
+  erreur_modele: {
+    title: "Marge d'erreur (±)",
+    body: "Personne ne connaît la probabilité exacte d'un match. Ce seuil de sécurité t'évite de parier quand l'écart est trop petit et peut n'être que du hasard.",
+    example: "Exemple : si tu règles 2%, le pari est bloqué tant que ton avantage ne dépasse pas 2 points de pourcentage."
+  },
+  capital: {
+    title: "Capital total (Bankroll)",
+    body: "C'est la somme totale que tu acceptes de réserver uniquement aux paris sportifs (argent dont tu n'as pas besoin pour vivre).",
+    example: "Exemple : avec un capital de 1 000 €, une mise de 2% représente exactement 20 €."
+  },
+  kelly: {
+    title: "Formule de mise prudente (Kelly)",
+    body: "Une formule mathématique qui adapte ta mise à la taille de ton avantage. Plus ton avantage est grand, plus elle mise — mais la version « pleine » varie trop violemment.",
+    example: "Exemple : on conseille le Quart de Kelly (0,25×). Tu obtiens une croissance solide tout en évitant les grosses pertes brutales."
+  },
+  unite: {
+    title: "Unité (u)",
+    body: "Une unité permet de suivre tes gains facilement sans parler en euros. En général, 1 unité = 1% de ton capital.",
+    example: "Exemple : si ton capital est de 1 000 €, alors 1 u = 10 €. Si tu fais +15 u dans le mois, tu as gagné +150 € (+15%)."
+  },
+  ev: {
+    title: "Gain moyen attendu (EV)",
+    body: "C'est le pourcentage moyen que tu peux espérer gagner (ou perdre) sur ce pari si tu le répétais un grand nombre de fois à cette même cote.",
+    example: "Exemple : une EV de +8% signifie qu'en moyenne, sur 100 € misés à ce type de cote, tu gagnes 8 € sur le long terme."
+  },
+  edge: {
+    title: "Avantage réel (Edge)",
+    body: "C'est la différence entre tes chances estimées et les chances impliquées par la cote du site. S'il est positif et plus grand que ta marge d'erreur, le pari est intéressant.",
+    example: "Exemple : une cote de 2,00 correspond à 50%. Si tu estimes les chances à 56%, ton avantage (Edge) est de +6%."
+  },
+  cote_juste: {
+    title: "Cote juste (sans marge)",
+    body: "C'est la cote « honnête » calculée sans commission, simplement en faisant 1 ÷ probabilité.",
+    example: "Exemple : si une équipe a 50% de chances de gagner, sa cote juste est 2,00. Si le site propose 2,15, c'est une bonne affaire !"
+  },
+  clv: {
+    title: "Écart avec la cote de clôture (CLV)",
+    body: "Compare la cote que tu as prise avec la dernière cote juste avant le coup d'envoi. C'est le meilleur signe qu'un parieur bat vraiment les sites sur la durée.",
+    example: "Exemple : tu paries à 2,10 et la cote descend à 1,95 avant le match → tu as battu la clôture de +7,7% !"
+  },
+  courbe_kelly: {
+    title: "Courbe de risque (Kelly)",
+    body: "Elle montre à quelle vitesse ton capital grandit selon la taille de ta mise. Le sommet est « Kelly plein ». Si tu mises plus du double, tu finis par perdre de l'argent même avec de bons pronostics.",
+    example: "Exemple : rester autour du point vert (Quart de Kelly) offre un excellent équilibre entre gains et tranquillité d'esprit."
+  },
+  xg: {
+    title: "Buts attendus (xG / λ)",
+    body: "Nombre moyen de buts que tu estimes qu'une équipe va marquer sur ce match, selon son attaque et la défense adverse.",
+    example: "Exemple : dans un match de Ligue 1 équilibré, les équipes tournent souvent autour de 1,45 but à domicile et 1,15 à l'extérieur."
+  },
+  dixon_coles: {
+    title: "Correction petits scores (Dixon-Coles)",
+    body: "En football, les scores faibles (0-0, 1-0, 0-1, 1-1) arrivent légèrement plus souvent que prévu par un calcul simple. Ce réglage affine ces résultats.",
+    example: "Exemple : laisser -0,05 donne des prévisions plus fidèles aux vrais matchs de championnat."
+  },
+  plus_moins: {
+    title: "Plus / Moins de 2,5 buts",
+    body: "« Plus de 2,5 buts » gagne s'il y a au moins 3 buts dans le match (ex : 2-1, 3-0). « Moins de 2,5 » gagne s'il y a 0, 1 ou 2 buts (ex : 0-0, 1-0, 1-1, 2-0).",
+    example: "Exemple : le demi-but (.5) évite tout match nul possible sur ce pari."
+  },
+  btts: {
+    title: "Les 2 équipes marquent (BTTS)",
+    body: "Ce pari gagne uniquement si les deux équipes marquent au moins 1 but chacune pendant le temps réglementaire.",
+    example: "Exemple : 1-1 ou 3-1 = Gagné. 2-0 ou 0-0 = Perdu."
+  },
+  dnb: {
+    title: "Remboursé si match nul (DNB)",
+    body: "Si ton équipe gagne, tu gagnes ton pari. S'il y a match nul, ta mise t'est simplement remboursée en intégralité.",
+    example: "Exemple : très utile pour sécuriser un pari sur une équipe légèrement favorite."
+  },
+  monte_carlo: {
+    title: "Simulation virtuelle (Monte Carlo)",
+    body: "Au lieu de deviner un seul score, l'ordinateur rejoue le match des milliers de fois avec des aléas réalistes pour voir toutes les issues possibles.",
+    example: "Exemple : si ton pari passe dans 6 200 matchs simulés sur 10 000, ta probabilité est d'environ 62%."
+  },
+  ecart_type: {
+    title: "Variation habituelle (Écart-type)",
+    body: "Mesure à quel point un score ou un joueur est régulier. Plus ce chiffre est grand, plus les résultats varient fortement d'un match à l'autre.",
+    example: "Exemple : en NFL, une équipe marque souvent avec une variation autour de 10 points ; en football, les scores varient beaucoup moins."
+  },
+  handicap: {
+    title: "Handicap (Spread)",
+    body: "Donne une avance ou un retard virtuel à une équipe avant le match. Un handicap de -2,5 signifie qu'elle doit gagner par au moins 3 points d'écart.",
+    example: "Exemple : si tu joues Lions -2,5 et qu'ils gagnent 27-24 (+3), le pari est gagné. S'ils gagnent 27-25 (+2), il est perdu."
+  },
+  pari_joueur: {
+    title: "Pari sur un joueur (Prop)",
+    body: "Pari individuel sur la performance d'un joueur précis : nombre de points, rebonds, passes, tirs cadrés, yards gagnés ou buts.",
+    example: "Exemple : « Plus de 24,5 points » gagne si le joueur marque 25 points ou plus."
+  },
+  methode_puissance: {
+    title: "Méthode Puissance (Sans marge)",
+    body: "Une façon plus précise d'enlever la commission du site que la simple division. Les sites prennent en général plus de marge sur les gros outsiders (grosses cotes).",
+    example: "Exemple : sur un 1-N-2, la méthode Puissance réduit un peu plus les chances estimées de l'outsider pour se rapprocher de la réalité."
+  },
+  combine: {
+    title: "Pari combiné",
+    body: "Plusieurs paris réunis sur un seul ticket : les cotes se multiplient, mais un seul mauvais résultat fait tout perdre. Attention : les marges des sites se multiplient aussi !",
+    example: "Exemple : combiner deux paris à 2,00 avec 5% de marge chacun fait presque doubler la commission cachée du site."
+  },
+  yield: {
+    title: "Rentabilité (Yield / ROI)",
+    body: "C'est ton bénéfice net divisé par tout l'argent que tu as misé. C'est la vraie mesure de ta performance en paris sportifs.",
+    example: "Exemple : si tu as misé 1 000 € au total et que tu as +60 € de bénéfice, ton Yield est de +6% (un très bon score)."
+  },
+  brier: {
+    title: "Précision des pronostics (Brier)",
+    body: "Note de 0 à 1 qui mesure l'honnêteté de tes pourcentages. Plus le chiffre est proche de 0, meilleur tu es. Dire toujours 50% donne un score de 0,250.",
+    example: "Exemple : si tu descends régulièrement sous 0,210 sur beaucoup de matchs, tes estimations sont très solides."
+  },
+  drawdown: {
+    title: "Pire chute (Drawdown 1/20)",
+    body: "Même un très bon parieur subit des séries de défaites. Ce chiffre indique la baisse maximale à laquelle tu dois t'attendre environ 1 fois sur 20.",
+    example: "Exemple : un Drawdown de 30% veut dire que ton capital de 1 000 € peut temporairement tomber vers 700 € avant de remonter."
+  },
+  bayesien: {
+    title: "Ajustement selon les infos (Bayésien)",
+    body: "Méthode logique pour partir d'un chiffre de base, puis faire monter ou descendre la probabilité à chaque vraie nouvelle concrète.",
+    example: "Exemple : si tu vois que le meilleur buteur est forfait, tu ajoutes cette info au lieu de deviner un nouveau pourcentage au hasard."
+  },
+  beta: {
+    title: "Correction des petites séries (Beta)",
+    body: "Évite de se laisser tromper par un petit nombre de paris. 7 victoires sur 10 peuvent juste être de la chance.",
+    example: "Exemple : l'outil ajoute 2 victoires et 2 défaites fictives pour prudence → 7/10 (70%) devient 9/14 (64,3%), plus réaliste."
+  },
+  mcp: {
+    title: "Serveur IA (MCP)",
+    body: "Un connecteur qui permet à ton assistant IA (Claude, Cursor…) d'appeler directement les vrais outils de calcul et les vraies cotes au lieu d'inventer des réponses.",
+    example: "Exemple : tu pourras lui demander « Analyse PSG-OM et calcule ma mise idéale » et il utilisera ce moteur automatiquement."
+  }
+};
+
+/* ================= UTILITAIRES ================= */
 function showToast(msg) {
   const el = $("toast");
   el.textContent = msg;
@@ -10,10 +170,14 @@ function showToast(msg) {
   setTimeout(() => el.classList.remove("show"), 2600);
 }
 
-function fmtPct(v, d = 1) { return (v === null || v === undefined || Number.isNaN(v)) ? "—" : `${(v * 100).toFixed(d)}%`; }
+function fmtPct(v, d = 1) { return (v === null || v === undefined || Number.isNaN(v)) ? "—" : `${(v * 100).toFixed(d).replace(".", ",")}%`; }
 function fmtSigned(v, d = 2, suffix = "%") {
   if (v === null || v === undefined || Number.isNaN(v)) return "—";
-  return `${v >= 0 ? "+" : ""}${v.toFixed(d)}${suffix}`;
+  return `${v >= 0 ? "+" : ""}${v.toFixed(d).replace(".", ",")}${suffix}`;
+}
+function fmtDec(v, d = 2) {
+  if (v === null || v === undefined || Number.isNaN(v)) return "—";
+  return v.toFixed(d).replace(".", ",");
 }
 
 function amToDec(val) {
@@ -30,6 +194,17 @@ function decToAm(d) {
   return d >= 2 ? Math.round((d - 1) * 100) : Math.round(-100 / (d - 1));
 }
 
+function translateStatus(raw) {
+  if (!raw) return "À venir";
+  const s = String(raw).toLowerCase();
+  if (s.includes("final") || s.includes("ft")) return "Terminé";
+  if (s.includes("half") || s === "ht") return "Mi-temps";
+  if (s.includes("scheduled") || s.includes("pre")) return "À venir";
+  if (s.includes("postponed")) return "Reporté";
+  if (s.includes("in progress") || s.includes("'") || s.includes("qtr") || s.includes("1st") || s.includes("2nd")) return "En cours";
+  return raw;
+}
+
 function setupCanvas(canvas) {
   const dpr = window.devicePixelRatio || 1;
   const rect = canvas.parentElement.getBoundingClientRect();
@@ -43,22 +218,78 @@ function setupCanvas(canvas) {
   return { ctx, w, h };
 }
 
-/* Navigation */
+/* ================= MENU TIROIR MOBILE (iPhone) ================= */
+function openDrawer() {
+  $("sidebar").classList.add("open");
+  $("drawer-overlay").classList.add("open");
+}
+function closeDrawer() {
+  $("sidebar").classList.remove("open");
+  $("drawer-overlay").classList.remove("open");
+}
+$("btn-menu-open").addEventListener("click", openDrawer);
+$("btn-menu-close").addEventListener("click", closeDrawer);
+$("drawer-overlay").addEventListener("click", closeDrawer);
+$("btn-mobile-guide").addEventListener("click", () => switchView("guide"));
+
+/* ================= FENÊTRE D'AIDE "?" ================= */
+function openHelp(termKey) {
+  const entry = GLOSSARY[termKey];
+  if (!entry) return;
+  $("help-modal-title").textContent = entry.title;
+  $("help-modal-body").textContent = entry.body;
+  $("help-modal-example").textContent = entry.example;
+  $("help-modal-backdrop").classList.add("open");
+}
+function closeHelp() {
+  $("help-modal-backdrop").classList.remove("open");
+}
+$("help-modal-close").addEventListener("click", closeHelp);
+$("help-modal-backdrop").addEventListener("click", (e) => {
+  if (e.target === $("help-modal-backdrop")) closeHelp();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { closeHelp(); closeDrawer(); }
+});
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest(".help-btn");
+  if (btn) {
+    e.preventDefault();
+    e.stopPropagation();
+    openHelp(btn.dataset.term);
+  }
+});
+
+function renderGlossaryGrid() {
+  const grid = $("glossary-grid");
+  if (!grid) return;
+  grid.innerHTML = Object.values(GLOSSARY)
+    .map((g) => `<div class="glossary-card"><strong>${g.title}</strong><p>${g.body}</p></div>`)
+    .join("");
+}
+
+/* ================= NAVIGATION ================= */
 function switchView(name) {
-  document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
+  closeDrawer();
+  document.querySelectorAll(".nav-btn").forEach((b) => {
+    const isAct = b.dataset.view === name;
+    b.classList.toggle("active", isAct);
+    if (isAct && b.dataset.title) $("mobile-page-title").textContent = b.dataset.title;
+  });
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${name}`));
+  window.scrollTo({ top: 0, behavior: "smooth" });
   if (name === "live") loadLeague(currentLeague);
   if (name === "value") updateValueBet();
   if (name === "poisson") updatePoisson();
   if (name === "sims") { updateGameSim(); updatePropSim(); }
   if (name === "novig") { updateNoVig(); updateParlay(); }
   if (name === "tracker") { renderTracker(); runMC(); }
-  if (name === "mcp") { updateBayes(); updateBeta(); }
+  if (name === "bayes") { updateBayes(); updateBeta(); }
 }
 
 document.querySelectorAll(".nav-btn").forEach((btn) => btn.addEventListener("click", () => switchView(btn.dataset.view)));
 
-/* ================= 1. LIVE MATCHES & ODDS (ESPN CORS: *) ================= */
+/* ================= 1. MATCHS & COTES EN DIRECT ================= */
 let currentLeague = "soccer/fra.1";
 
 function movementTag(openDec, closeDec) {
@@ -67,7 +298,7 @@ function movementTag(openDec, closeDec) {
   if (Math.abs(diff) < 0.02) return `<span class="mov dim">stable</span>`;
   const arrow = diff < 0 ? "↘" : "↗";
   const cls = diff < 0 ? "text-emerald" : "text-rose";
-  return `<span class="mov ${cls}">${arrow} ${openDec.toFixed(2)}</span>`;
+  return `<span class="mov ${cls}">${arrow} ${fmtDec(openDec)}</span>`;
 }
 
 function sendToValueBet(label, decOdd, fairProb = null) {
@@ -78,22 +309,22 @@ function sendToValueBet(label, decOdd, fairProb = null) {
   $("vb-prob").value = (p * 100).toFixed(1);
   $("vb-prob-range").value = (p * 100).toFixed(1);
   switchView("value");
-  showToast(`Cote ${decOdd.toFixed(2)} chargée dans Value Bet.`);
+  showToast(`Cote ${fmtDec(decOdd)} chargée !`);
 }
 
 async function loadLeague(leaguePath) {
   currentLeague = leaguePath;
   document.querySelectorAll("#league-pills .pill").forEach((p) => p.classList.toggle("active", p.dataset.league === leaguePath));
-  $("live-status").textContent = "Chargement des matchs et cotes en direct...";
+  $("live-status").textContent = "Chargement des matchs et des cotes en direct…";
   const box = $("matches-container");
   box.innerHTML = "";
   try {
     const resp = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${leaguePath}/scoreboard`);
     const data = await resp.json();
     const events = data.events || [];
-    $("live-status").textContent = `${events.length} match(s) trouvé(s) · Source: ESPN / DraftKings`;
+    $("live-status").textContent = `${events.length} match(s) trouvé(s) · Source : ESPN / DraftKings`;
     if (!events.length) {
-      box.innerHTML = `<div class="card muted">Aucun match programmé aujourd'hui pour cette ligue.</div>`;
+      box.innerHTML = `<div class="card muted">Aucun match prévu aujourd'hui dans ce championnat.</div>`;
       return;
     }
     events.forEach((ev) => {
@@ -103,15 +334,15 @@ async function loadLeague(leaguePath) {
       const away = competitors.find((c) => c.homeAway === "away") || competitors[1];
       if (!home || !away) return;
 
-      const hName = home.team?.shortDisplayName || home.team?.displayName || "Dom";
-      const aName = away.team?.shortDisplayName || away.team?.displayName || "Ext";
+      const hName = home.team?.shortDisplayName || home.team?.displayName || "Domicile";
+      const aName = away.team?.shortDisplayName || away.team?.displayName || "Extérieur";
       const hScore = home.score !== undefined && home.score !== "" ? home.score : "";
       const aScore = away.score !== undefined && away.score !== "" ? away.score : "";
-      const status = ev.status?.type?.shortDetail || ev.status?.type?.description || "";
+      const status = translateStatus(ev.status?.type?.description || ev.status?.type?.shortDetail);
       const dateStr = ev.date ? new Date(ev.date).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
 
       const o = (comp.odds || [])[0];
-      let oddsHtml = `<div class="dim" style="font-size:12px;">Cotes non publiées pour ce match</div>`;
+      let oddsHtml = `<div class="dim" style="font-size:12px;">Cotes pas encore publiées pour ce match</div>`;
       const buttons = [];
 
       if (o) {
@@ -130,20 +361,20 @@ async function loadLeague(leaguePath) {
         const fairList = mls.length >= 2 ? removeVigProportional(mls) : [];
         let fIdx = 0;
 
-        if (hClose) buttons.push({ lbl: `1 · ${hName}`, val: hClose, open: hOpen, fair: fairList[fIdx++] ?? null, desc: `${hName} vs ${aName} — 1` });
-        if (dClose) buttons.push({ lbl: "X · Nul", val: dClose, open: null, fair: fairList[fIdx++] ?? null, desc: `${hName} vs ${aName} — Nul` });
-        if (aClose) buttons.push({ lbl: `2 · ${aName}`, val: aClose, open: aOpen, fair: fairList[fIdx++] ?? null, desc: `${hName} vs ${aName} — 2` });
-        if (line && overDec) buttons.push({ lbl: `Over ${line}`, val: overDec, open: null, fair: null, desc: `${hName} vs ${aName} — Over ${line}` });
-        if (line && underDec) buttons.push({ lbl: `Under ${line}`, val: underDec, open: null, fair: null, desc: `${hName} vs ${aName} — Under ${line}` });
+        if (hClose) buttons.push({ lbl: `1 · ${hName}`, val: hClose, open: hOpen, fair: fairList[fIdx++] ?? null, desc: `${hName} vs ${aName} — Victoire ${hName}` });
+        if (dClose) buttons.push({ lbl: "N · Nul", val: dClose, open: null, fair: fairList[fIdx++] ?? null, desc: `${hName} vs ${aName} — Match nul` });
+        if (aClose) buttons.push({ lbl: `2 · ${aName}`, val: aClose, open: aOpen, fair: fairList[fIdx++] ?? null, desc: `${hName} vs ${aName} — Victoire ${aName}` });
+        if (line && overDec) buttons.push({ lbl: `Plus ${line}`, val: overDec, open: null, fair: null, desc: `${hName} vs ${aName} — Plus de ${line}` });
+        if (line && underDec) buttons.push({ lbl: `Moins ${line}`, val: underDec, open: null, fair: null, desc: `${hName} vs ${aName} — Moins de ${line}` });
 
-        const vigBadge = vig !== null ? `<span class="badge ${vig < 5 ? "badge-emerald" : "badge-amber"}">Vig ${vig.toFixed(1)}%</span>` : "";
+        const vigBadge = vig !== null ? `<span class="badge ${vig < 5 ? "badge-emerald" : "badge-amber"}">Marge ${fmtDec(vig, 1)}%</span>` : "";
         oddsHtml = `
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;">
-            <span class="dim" style="font-size:11px;">${o.provider?.name || "DraftKings"} ${o.details ? "· " + o.details : ""}</span>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px; gap:6px;">
+            <span class="dim" style="font-size:11px;">${o.provider?.name || "DraftKings"}</span>
             ${vigBadge}
           </div>
           <div class="odds-strip">
-            ${buttons.map((b, i) => `<button class="odd-btn" data-idx="${i}"><span class="lbl">${b.lbl}</span><span class="val">${b.val.toFixed(2)}</span>${movementTag(b.open, b.val)}</button>`).join("")}
+            ${buttons.map((b, i) => `<button class="odd-btn" data-idx="${i}"><span class="lbl">${b.lbl}</span><span class="val">${fmtDec(b.val)}</span>${movementTag(b.open, b.val)}</button>`).join("")}
           </div>
         `;
       }
@@ -168,23 +399,22 @@ async function loadLeague(leaguePath) {
       box.appendChild(card);
     });
   } catch (e) {
-    $("live-status").textContent = `Erreur réseau: ${e.message}`;
+    $("live-status").textContent = `Impossible de charger les matchs : ${e.message}`;
   }
 }
 
 document.querySelectorAll("#league-pills .pill").forEach((p) => p.addEventListener("click", () => loadLeague(p.dataset.league)));
 $("btn-refresh-live").addEventListener("click", () => loadLeague(currentLeague));
 
-/* ================= 2. VALUE BET & KELLY ================= */
+/* ================= 2. PARI RENTABLE & MISE ================= */
 function drawKellyChart(odd, prob, recStake, fullK) {
   const { ctx, w, h } = setupCanvas($("chart-kelly"));
   const pad = { l: 48, r: 20, t: 22, b: 30 };
-  const pw = w - pad.l - pad.r;
-  const ph = h - pad.t - pad.b;
+  const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
 
   if (fullK <= 0) {
-    ctx.fillStyle = "#5c677d"; ctx.font = "13px Inter, sans-serif"; ctx.textAlign = "center";
-    ctx.fillText("EV ≤ 0 — aucun pari recommandé sur cette cote", w / 2, h / 2);
+    ctx.fillStyle = "#616d84"; ctx.font = "13px Inter, sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("Gain attendu ≤ 0 : passe ce pari", w / 2, h / 2);
     return;
   }
 
@@ -221,7 +451,7 @@ function drawKellyChart(odd, prob, recStake, fullK) {
   ctx.beginPath(); ctx.moveTo(xp(fullK), pad.t); ctx.lineTo(xp(fullK), h - pad.b); ctx.stroke(); ctx.setLineDash([]);
   ctx.fillStyle = "#f59e0b"; ctx.beginPath(); ctx.arc(xp(fkPt.f), yp(fkPt.g), 4.5, 0, Math.PI * 2); ctx.fill();
   ctx.font = "11px JetBrains Mono, monospace"; ctx.textAlign = "center";
-  ctx.fillText(`Full ${(fullK * 100).toFixed(1)}%`, xp(fullK), pad.t + 11);
+  ctx.fillText(`Max ${(fullK * 100).toFixed(1)}%`, xp(fullK), pad.t + 11);
 
   if (recStake > 0) {
     const curPt = pts.reduce((a, c) => (Math.abs(c.f - recStake) < Math.abs(a.f - recStake) ? c : a));
@@ -229,7 +459,7 @@ function drawKellyChart(odd, prob, recStake, fullK) {
     ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.stroke();
   }
 
-  ctx.fillStyle = "#8f9bb0"; ctx.textAlign = "right";
+  ctx.fillStyle = "#93a0b5"; ctx.textAlign = "right";
   ctx.fillText(`${maxY.toFixed(2)}%`, pad.l - 6, pad.t + 8);
   ctx.fillText("0%", pad.l - 6, yp(0) + 4);
   ctx.textAlign = "center";
@@ -248,8 +478,8 @@ function updateValueBet() {
   const unitPct = parseFloat($("vb-unit").value) || 1.0;
   const closeOdd = parseFloat($("vb-close").value);
 
-  $("lbl-vb-prob").textContent = `${(prob * 100).toFixed(1)}%`;
-  $("lbl-vb-km").textContent = `${km.toFixed(2)}x${km === 0.25 ? " (Quart)" : km === 0.5 ? " (Demi)" : km === 1 ? " (Plein)" : ""}`;
+  $("lbl-vb-prob").textContent = fmtPct(prob, 1);
+  $("lbl-vb-km").textContent = `${fmtDec(km, 2)}×${km === 0.25 ? " (Quart)" : km === 0.5 ? " (Demi)" : km === 1 ? " (Plein)" : ""}`;
 
   const implied = 1 / odd;
   const fair = 1 / prob;
@@ -264,25 +494,25 @@ function updateValueBet() {
   lastVb = { label: $("vb-label").value, odd, prob, evPct, stakeFrac: recStake, stakeEur: recStake * bk, closeOdd: closeOdd > 1 ? closeOdd : null, clv };
 
   $("vb-badge").className = `badge ${passes ? "badge-emerald" : "badge-rose"}`;
-  $("vb-badge").textContent = passes ? "VALUE BET VALIDE" : "PAS DE VALUE / BRUIT";
+  $("vb-badge").textContent = passes ? "PARI RENTABLE" : "À ÉVITER / TROP JUSTE";
 
   $("kpi-vb-ev").textContent = fmtSigned(evPct, 2, "%");
   $("kpi-vb-ev").className = `kpi-val ${evPct > 0 ? "text-emerald" : "text-rose"}`;
-  $("kpi-vb-edge").textContent = `Edge: ${fmtSigned(edge * 100, 1, "%")}`;
+  $("kpi-vb-edge").textContent = `Avantage : ${fmtSigned(edge * 100, 1, "%")}`;
 
-  $("kpi-vb-fair").textContent = fair.toFixed(2);
-  $("kpi-vb-imp").textContent = `Implicite book: ${(implied * 100).toFixed(1)}%`;
+  $("kpi-vb-fair").textContent = fmtDec(fair, 2);
+  $("kpi-vb-imp").textContent = `Site : ${fmtPct(implied, 1)}`;
 
-  $("kpi-vb-stake").textContent = `${(recStake * 100).toFixed(2)}%`;
-  $("kpi-vb-euro").textContent = `${(recStake * bk).toFixed(2)} € · ${((recStake * 100) / unitPct).toFixed(2)} u`;
+  $("kpi-vb-stake").textContent = fmtPct(recStake, 2);
+  $("kpi-vb-euro").textContent = `${fmtDec(recStake * bk, 2)} € · ${fmtDec((recStake * 100) / unitPct, 2)} u`;
 
-  $("kpi-vb-fk").textContent = `${(fullK * 100).toFixed(1)}%`;
-  $("kpi-vb-clv").textContent = clv !== null ? `CLV: ${fmtSigned(clv, 2, "%")}` : "CLV: —";
+  $("kpi-vb-fk").textContent = fmtPct(fullK, 1);
+  $("kpi-vb-clv").textContent = clv !== null ? `Clôture : ${fmtSigned(clv, 2, "%")}` : "Clôture : —";
 
   $("vb-reason").textContent = passes
-    ? `Edge (${(edge * 100).toFixed(1)}%) > erreur modèle (${(err * 100).toFixed(1)}%). Cote supérieure à la cote juste.`
-    : `Edge (${(edge * 100).toFixed(1)}%) insuffisante face à l'erreur modèle (${(err * 100).toFixed(1)}%). Passer ce pari.`;
-  $("vb-gate-lbl").textContent = `Seuil: ${(err * 100).toFixed(1)}%`;
+    ? `Ton avantage (${fmtDec(edge * 100, 1)}%) dépasse ta marge d'erreur (${fmtDec(err * 100, 1)}%). La cote est intéressante.`
+    : `Avantage (${fmtDec(edge * 100, 1)}%) trop faible face à ta marge d'erreur (${fmtDec(err * 100, 1)}%). Mieux vaut passer ce pari.`;
+  $("vb-gate-lbl").textContent = `Seuil : ${fmtDec(err * 100, 1)}%`;
 
   const scale = Math.max(12, Math.abs(edge * 100) * 1.4, err * 100 * 1.4);
   $("vb-bar").style.width = `${Math.max(0, Math.min(100, ((edge * 100) / scale) * 100))}%`;
@@ -299,7 +529,7 @@ $("vb-prob-range").addEventListener("input", (e) => { $("vb-prob").value = e.tar
   $(id).addEventListener("input", () => { if (id === "vb-prob") $("vb-prob-range").value = $("vb-prob").value; updateValueBet(); });
 });
 
-/* ================= 3. FOOTBALL POISSON / DIXON-COLES ================= */
+/* ================= 3. MODÈLE FOOTBALL (POISSON) ================= */
 function poissonPmf(k, lam) {
   let f = 1;
   for (let i = 2; i <= k; i++) f *= i;
@@ -308,14 +538,11 @@ function poissonPmf(k, lam) {
 
 let lastPo = null;
 function updatePoisson() {
-  const lh = parseFloat($("po-lh").value);
-  const la = parseFloat($("po-la").value);
-  const rho = parseFloat($("po-rho").value);
-  const home = $("po-home").value || "Domicile";
-  const away = $("po-away").value || "Extérieur";
-  $("lbl-po-lh").textContent = lh.toFixed(2);
-  $("lbl-po-la").textContent = la.toFixed(2);
-  $("lbl-po-rho").textContent = rho.toFixed(2);
+  const lh = parseFloat($("po-lh").value), la = parseFloat($("po-la").value), rho = parseFloat($("po-rho").value);
+  const home = $("po-home").value || "Domicile", away = $("po-away").value || "Extérieur";
+  $("lbl-po-lh").textContent = fmtDec(lh, 2);
+  $("lbl-po-la").textContent = fmtDec(la, 2);
+  $("lbl-po-rho").textContent = fmtDec(rho, 2);
 
   const maxG = 8;
   const mat = Array.from({ length: maxG + 1 }, () => Array(maxG + 1).fill(0));
@@ -328,8 +555,7 @@ function updatePoisson() {
       else if (h === 0 && a === 1) p *= Math.max(0, 1 + lh * rho);
       else if (h === 1 && a === 0) p *= Math.max(0, 1 + la * rho);
       else if (h === 1 && a === 1) p *= Math.max(0, 1 - rho);
-      mat[h][a] = p;
-      sum += p;
+      mat[h][a] = p; sum += p;
     }
   }
 
@@ -337,8 +563,7 @@ function updatePoisson() {
   const scores = [];
   for (let h = 0; h <= maxG; h++) {
     for (let a = 0; a <= maxG; a++) {
-      const p = mat[h][a] / sum;
-      mat[h][a] = p;
+      const p = mat[h][a] / sum; mat[h][a] = p;
       if (h > a) p1 += p; else if (h === a) px += p; else p2 += p;
       if (h + a >= 3) o25 += p;
       if (h >= 1 && a >= 1) btts += p;
@@ -349,13 +574,13 @@ function updatePoisson() {
   const dnb = p1 / (p1 + p2);
   lastPo = { home, away, p1, px, p2, o25, btts };
 
-  $("po-p1").textContent = fmtPct(p1, 1); $("po-o1").textContent = `Cote juste: ${(1 / p1).toFixed(2)} · Cliquer →`;
-  $("po-px").textContent = fmtPct(px, 1); $("po-ox").textContent = `Cote juste: ${(1 / px).toFixed(2)} · Cliquer →`;
-  $("po-p2").textContent = fmtPct(p2, 1); $("po-o2").textContent = `Cote juste: ${(1 / p2).toFixed(2)} · Cliquer →`;
-  $("po-o25").textContent = fmtPct(o25, 1); $("po-fo25").textContent = `Juste ${(1 / o25).toFixed(2)}`;
-  $("po-u25").textContent = fmtPct(1 - o25, 1); $("po-fu25").textContent = `Juste ${(1 / (1 - o25)).toFixed(2)}`;
-  $("po-btts").textContent = fmtPct(btts, 1); $("po-fbtts").textContent = `Juste ${(1 / btts).toFixed(2)}`;
-  $("po-dnb").textContent = fmtPct(dnb, 1); $("po-fdnb").textContent = `Juste ${(1 / dnb).toFixed(2)}`;
+  $("po-p1").textContent = fmtPct(p1, 1); $("po-o1").textContent = `Cote juste : ${fmtDec(1 / p1)}`;
+  $("po-px").textContent = fmtPct(px, 1); $("po-ox").textContent = `Cote juste : ${fmtDec(1 / px)}`;
+  $("po-p2").textContent = fmtPct(p2, 1); $("po-o2").textContent = `Cote juste : ${fmtDec(1 / p2)}`;
+  $("po-o25").textContent = fmtPct(o25, 1); $("po-fo25").textContent = `Juste ${fmtDec(1 / o25)}`;
+  $("po-u25").textContent = fmtPct(1 - o25, 1); $("po-fu25").textContent = `Juste ${fmtDec(1 / (1 - o25))}`;
+  $("po-btts").textContent = fmtPct(btts, 1); $("po-fbtts").textContent = `Juste ${fmtDec(1 / btts)}`;
+  $("po-dnb").textContent = fmtPct(dnb, 1); $("po-fdnb").textContent = `Juste ${fmtDec(1 / dnb)}`;
 
   $("po-top-scores").innerHTML = scores.slice(0, 6).map((x) =>
     `<div class="kpi" style="padding:8px; text-align:center;"><div class="mono" style="font-weight:700; font-size:15px;">${x.s}</div><div class="dim mono" style="font-size:11px;">${fmtPct(x.p, 1)}</div></div>`
@@ -367,14 +592,12 @@ function updatePoisson() {
   for (let h = 0; h <= 5; h++) {
     html += `<tr><th>${h}</th>`;
     for (let a = 0; a <= 5; a++) {
-      const p = mat[h][a];
-      const intensity = Math.min(1, p / (maxCell || 1));
+      const p = mat[h][a], intensity = Math.min(1, p / (maxCell || 1));
       const bg = h > a
         ? `rgba(16, 185, 129, ${(0.12 + intensity * 0.72).toFixed(2)})`
-        : h === a
-        ? `rgba(245, 158, 11, ${(0.10 + intensity * 0.65).toFixed(2)})`
+        : h === a ? `rgba(245, 158, 11, ${(0.10 + intensity * 0.65).toFixed(2)})`
         : `rgba(139, 92, 246, ${(0.12 + intensity * 0.72).toFixed(2)})`;
-      html += `<td><div class="heatmap-cell" style="background:${bg}">${(p * 100).toFixed(1)}%</div></td>`;
+      html += `<td><div class="heatmap-cell" style="background:${bg}">${(p * 100).toFixed(1).replace(".", ",")}%</div></td>`;
     }
     html += `</tr>`;
   }
@@ -382,13 +605,13 @@ function updatePoisson() {
 }
 
 ["po-home", "po-away", "po-lh", "po-la", "po-rho"].forEach((id) => $(id).addEventListener("input", updatePoisson));
-$("po-card-1").addEventListener("click", () => lastPo && sendToValueBet(`${lastPo.home} vs ${lastPo.away} — 1`, Math.max(1.05, +(1 / lastPo.p1 + 0.1).toFixed(2)), lastPo.p1));
-$("po-card-x").addEventListener("click", () => lastPo && sendToValueBet(`${lastPo.home} vs ${lastPo.away} — Nul`, Math.max(1.05, +(1 / lastPo.px + 0.15).toFixed(2)), lastPo.px));
-$("po-card-2").addEventListener("click", () => lastPo && sendToValueBet(`${lastPo.home} vs ${lastPo.away} — 2`, Math.max(1.05, +(1 / lastPo.p2 + 0.15).toFixed(2)), lastPo.p2));
-$("po-card-o25").addEventListener("click", () => lastPo && sendToValueBet(`${lastPo.home} vs ${lastPo.away} — Over 2.5`, Math.max(1.05, +(1 / lastPo.o25 + 0.1).toFixed(2)), lastPo.o25));
-$("po-card-btts").addEventListener("click", () => lastPo && sendToValueBet(`${lastPo.home} vs ${lastPo.away} — BTTS Oui`, Math.max(1.05, +(1 / lastPo.btts + 0.1).toFixed(2)), lastPo.btts));
+$("po-card-1").addEventListener("click", () => lastPo && sendToValueBet(`${lastPo.home} vs ${lastPo.away} — Victoire (1)`, Math.max(1.05, +(1 / lastPo.p1 + 0.1).toFixed(2)), lastPo.p1));
+$("po-card-x").addEventListener("click", () => lastPo && sendToValueBet(`${lastPo.home} vs ${lastPo.away} — Match nul (N)`, Math.max(1.05, +(1 / lastPo.px + 0.15).toFixed(2)), lastPo.px));
+$("po-card-2").addEventListener("click", () => lastPo && sendToValueBet(`${lastPo.home} vs ${lastPo.away} — Victoire (2)`, Math.max(1.05, +(1 / lastPo.p2 + 0.15).toFixed(2)), lastPo.p2));
+$("po-card-o25").addEventListener("click", () => lastPo && sendToValueBet(`${lastPo.home} vs ${lastPo.away} — Plus de 2,5 buts`, Math.max(1.05, +(1 / lastPo.o25 + 0.1).toFixed(2)), lastPo.o25));
+$("po-card-btts").addEventListener("click", () => lastPo && sendToValueBet(`${lastPo.home} vs ${lastPo.away} — 2 équipes marquent`, Math.max(1.05, +(1 / lastPo.btts + 0.1).toFixed(2)), lastPo.btts));
 
-/* ================= 4. MONTE CARLO SPORTS & PROPS ================= */
+/* ================= 4. SIMULATEUR & PARIS JOUEURS ================= */
 function randn() {
   let u = 0, v = 0;
   while (u === 0) u = Math.random();
@@ -399,19 +622,15 @@ function randn() {
 function drawHistogram(canvasId, vals, threshold, label) {
   const { ctx, w, h } = setupCanvas($(canvasId));
   const pad = { l: 24, r: 16, t: 30, b: 28 };
-  const pw = w - pad.l - pad.r;
-  const ph = h - pad.t - pad.b;
+  const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
   const minX = Math.min(...vals), maxX = Math.max(...vals);
-  const nBins = 24;
-  const step = (maxX - minX) / nBins || 1;
+  const nBins = 24, step = (maxX - minX) / nBins || 1;
   const counts = Array(nBins).fill(0);
   vals.forEach((v) => { const idx = Math.min(nBins - 1, Math.floor((v - minX) / step)); counts[idx]++; });
-  const maxC = Math.max(1, ...counts);
-  const bw = pw / nBins;
+  const maxC = Math.max(1, ...counts), bw = pw / nBins;
 
   counts.forEach((c, i) => {
-    const mid = minX + (i + 0.5) * step;
-    const bh = (c / maxC) * ph;
+    const mid = minX + (i + 0.5) * step, bh = (c / maxC) * ph;
     ctx.fillStyle = mid > threshold ? "rgba(16,185,129,0.78)" : "rgba(139,92,246,0.36)";
     ctx.fillRect(pad.l + i * bw + 1, pad.t + ph - bh, Math.max(2, bw - 2), bh);
   });
@@ -427,9 +646,9 @@ function drawHistogram(canvasId, vals, threshold, label) {
     ctx.strokeStyle = "rgba(245,158,11,0.55)"; ctx.lineWidth = 1; ctx.strokeRect(lx, 6, tw, 17);
     ctx.fillStyle = "#fcd34d"; ctx.textAlign = "center"; ctx.fillText(label, lx + tw / 2, 18);
   }
-  ctx.fillStyle = "#8f9bb0"; ctx.font = "11px JetBrains Mono, monospace";
-  ctx.textAlign = "left"; ctx.fillText(minX.toFixed(1), pad.l, h - 9);
-  ctx.textAlign = "right"; ctx.fillText(maxX.toFixed(1), w - pad.r, h - 9);
+  ctx.fillStyle = "#93a0b5"; ctx.font = "11px JetBrains Mono, monospace";
+  ctx.textAlign = "left"; ctx.fillText(minX.toFixed(1).replace(".", ","), pad.l, h - 9);
+  ctx.textAlign = "right"; ctx.fillText(maxX.toFixed(1).replace(".", ","), w - pad.r, h - 9);
 }
 
 let lastGsProb = 0.6, lastPsProb = 0.68;
@@ -442,8 +661,7 @@ function updateGameSim() {
   const margins = [];
   for (let i = 0; i < N; i++) {
     const z1 = randn(), z2 = rho * z1 + Math.sqrt(1 - rho * rho) * randn();
-    const hs = Math.max(0, hm + std * z1), as = Math.max(0, am + std * z2);
-    const m = hs - as;
+    const hs = Math.max(0, hm + std * z1), as = Math.max(0, am + std * z2), m = hs - as;
     margins.push(m);
     if (m > 0) wins++;
     if (m + spread > 0) covers++;
@@ -453,38 +671,33 @@ function updateGameSim() {
   $("kpi-gs-win").textContent = fmtPct(wins / N, 1);
   $("kpi-gs-cov").textContent = fmtPct(covers / N, 1);
   $("kpi-gs-ovr").textContent = fmtPct(overs / N, 1);
-  drawHistogram("chart-game", margins, -spread, `Spread ${spread}`);
+  drawHistogram("chart-game", margins, -spread, `Handicap ${spread}`);
 }
 
 function updatePropSim() {
-  const line = parseFloat($("ps-line").value) || 91.5;
-  const mean = parseFloat($("ps-mean").value) || 102;
+  const line = parseFloat($("ps-line").value) || 91.5, mean = parseFloat($("ps-mean").value) || 102;
   const std = Math.max(0.5, parseFloat($("ps-std").value) || 22);
   const N = 6000;
   let overs = 0;
   const draws = [];
-  for (let i = 0; i < N; i++) {
-    const v = Math.max(0, mean + std * randn());
-    draws.push(v);
-    if (v > line) overs++;
-  }
+  for (let i = 0; i < N; i++) { const v = Math.max(0, mean + std * randn()); draws.push(v); if (v > line) overs++; }
   const overPct = Math.round((overs / N) * 1000) / 10;
   lastPsProb = overs / N;
-  $("kpi-ps-over").textContent = `${overPct.toFixed(1)}%`;
-  $("kpi-ps-under").textContent = `${(100 - overPct).toFixed(1)}%`;
-  drawHistogram("chart-prop", draws, line, `Ligne ${line}`);
+  $("kpi-ps-over").textContent = `${overPct.toFixed(1).replace(".", ",")}%`;
+  $("kpi-ps-under").textContent = `${(100 - overPct).toFixed(1).replace(".", ",")}%`;
+  drawHistogram("chart-prop", draws, line, `Seuil ${line}`);
 }
 
 ["gs-hmean", "gs-amean", "gs-std", "gs-spread", "gs-total"].forEach((id) => $(id).addEventListener("input", updateGameSim));
 ["ps-line", "ps-mean", "ps-std"].forEach((id) => $(id).addEventListener("input", updatePropSim));
 $("btn-gs-vb").addEventListener("click", () => sendToValueBet(`${$("gs-home").value} (${$("gs-spread").value}) vs ${$("gs-away").value}`, 1.91, lastGsProb));
-$("btn-ps-vb").addEventListener("click", () => sendToValueBet(`${$("ps-player").value} Over ${$("ps-line").value} ${$("ps-stat").value}`, 1.91, lastPsProb));
+$("btn-ps-vb").addEventListener("click", () => sendToValueBet(`${$("ps-player").value} + de ${$("ps-line").value} ${$("ps-stat").value}`, 1.91, lastPsProb));
 
-/* ================= 5. NO-VIG & PARLAY ================= */
+/* ================= 5. VRAIES COTES & COMBINÉ ================= */
 let nvOdds = [2.10, 3.40, 3.60];
 let parlayLegs = [
-  { label: "Sélection 1", odd: 1.85, prob: 57 },
-  { label: "Sélection 2", odd: 2.10, prob: 50 },
+  { label: "Match 1", odd: 1.85, prob: 57 },
+  { label: "Match 2", odd: 2.10, prob: 50 },
 ];
 
 function removeVigProportional(odds) {
@@ -501,22 +714,20 @@ function removeVigPower(odds) {
   for (let i = 0; i < 60; i++) {
     const mid = (lo + hi) / 2;
     const val = raw.reduce((a, p) => a + Math.pow(p, mid), 0) - 1;
-    if ((s > 1 && val > 0) || (s < 1 && val > 0)) lo = mid; else hi = mid;
+    if (val > 0) lo = mid; else hi = mid;
   }
   const k = (lo + hi) / 2;
   return raw.map((p) => Math.pow(p, k));
 }
 
 function renderNoVigInputs() {
-  const wrap = $("novig-inputs");
-  wrap.innerHTML = "";
-  const names = nvOdds.length === 3 ? ["1 (Dom)", "X (Nul)", "2 (Ext)"] : nvOdds.map((_, i) => `Issue ${i + 1}`);
+  const wrap = $("novig-inputs"); wrap.innerHTML = "";
+  const names = nvOdds.length === 3 ? ["1 (Dom.)", "N (Nul)", "2 (Ext.)"] : nvOdds.map((_, i) => `Choix ${i + 1}`);
   nvOdds.forEach((v, i) => {
-    const row = document.createElement("div");
-    row.className = "list-row";
-    row.innerHTML = `<span class="muted mono" style="width:74px;">${names[i] || `Issue ${i + 1}`}</span>
+    const row = document.createElement("div"); row.className = "list-row";
+    row.innerHTML = `<span class="muted mono" style="width:74px;">${names[i] || `Choix ${i + 1}`}</span>
       <input type="number" step="0.01" min="1.02" value="${v}" style="flex:1;" />
-      <button class="btn-icon">×</button>`;
+      <button class="btn-icon" aria-label="Supprimer">×</button>`;
     row.querySelector("input").addEventListener("input", (e) => { nvOdds[i] = parseFloat(e.target.value) || 2.0; updateNoVig(); });
     row.querySelector("button").addEventListener("click", () => { if (nvOdds.length > 2) { nvOdds.splice(i, 1); renderNoVigInputs(); updateNoVig(); } });
     wrap.appendChild(row);
@@ -527,31 +738,28 @@ function updateNoVig() {
   const valid = nvOdds.filter((o) => o > 1.01);
   if (valid.length < 2) return;
   const vig = (valid.reduce((s, o) => s + 1 / o, 0) - 1) * 100;
-  const prop = removeVigProportional(valid);
-  const pwr = removeVigPower(valid);
+  const prop = removeVigProportional(valid), pwr = removeVigPower(valid);
   const badge = vig < 0
-    ? `<span class="badge badge-emerald">ARBITRAGE (${fmtSigned(-vig, 2, "%")})</span>`
-    : `<span class="badge badge-amber">Marge bookmaker: ${vig.toFixed(2)}%</span>`;
+    ? `<span class="badge badge-emerald">OPPORTUNITÉ D'ARBITRAGE (${fmtSigned(-vig, 2, "%")})</span>`
+    : `<span class="badge badge-amber">Marge du site : ${fmtDec(vig, 2)}%</span>`;
   $("novig-output").innerHTML = `
     <div style="margin-bottom:10px;">${badge}</div>
-    <table><thead><tr><th>Issue</th><th>Cote book</th><th>Prop. (Juste)</th><th>Power (Juste)</th></tr></thead><tbody>
-      ${valid.map((o, i) => `<tr><td>Issue ${i + 1}</td><td class="mono">${o.toFixed(2)}</td>
-        <td class="mono text-cyan">${fmtPct(prop[i], 1)} (${(1 / prop[i]).toFixed(2)})</td>
-        <td class="mono text-emerald">${fmtPct(pwr[i], 1)} (${(1 / pwr[i]).toFixed(2)})</td></tr>`).join("")}
-    </tbody></table>
+    <div class="table-wrap"><table><thead><tr><th>Choix</th><th>Site</th><th>Simple</th><th>Puissance</th></tr></thead><tbody>
+      ${valid.map((o, i) => `<tr><td>${valid.length === 3 ? ["1", "N", "2"][i] : `#${i + 1}`}</td><td class="mono">${fmtDec(o)}</td>
+        <td class="mono text-cyan">${fmtPct(prop[i], 1)} (${fmtDec(1 / prop[i])})</td>
+        <td class="mono text-emerald">${fmtPct(pwr[i], 1)} (${fmtDec(1 / pwr[i])})</td></tr>`).join("")}
+    </tbody></table></div>
   `;
 }
 
 function renderParlayInputs() {
-  const wrap = $("parlay-inputs");
-  wrap.innerHTML = "";
+  const wrap = $("parlay-inputs"); wrap.innerHTML = "";
   parlayLegs.forEach((leg, i) => {
-    const row = document.createElement("div");
-    row.className = "list-row";
-    row.innerHTML = `<input type="text" value="${leg.label}" style="flex:1.4;" />
-      <input type="number" step="0.01" min="1.02" value="${leg.odd}" style="width:78px;" title="Cote" />
-      <input type="number" step="0.5" min="1" max="99" value="${leg.prob}" style="width:78px;" title="Proba %" />
-      <button class="btn-icon">×</button>`;
+    const row = document.createElement("div"); row.className = "list-row";
+    row.innerHTML = `<input type="text" value="${leg.label}" style="flex:1.3;" placeholder="Match" />
+      <input type="number" step="0.01" min="1.02" value="${leg.odd}" style="width:74px;" title="Cote" />
+      <input type="number" step="0.5" min="1" max="99" value="${leg.prob}" style="width:70px;" title="%" />
+      <button class="btn-icon" aria-label="Supprimer">×</button>`;
     const ins = row.querySelectorAll("input");
     ins[0].addEventListener("input", (e) => { parlayLegs[i].label = e.target.value; });
     ins[1].addEventListener("input", (e) => { parlayLegs[i].odd = parseFloat(e.target.value) || 1.5; updateParlay(); });
@@ -567,17 +775,17 @@ function updateParlay() {
   const ev = (cProb * cOdd - 1) * 100;
   $("parlay-output").innerHTML = `
     <div class="grid-3">
-      <div class="kpi"><div class="kpi-label">Cote totale</div><div class="kpi-val text-violet" style="font-size:18px;">${cOdd.toFixed(2)}</div></div>
-      <div class="kpi"><div class="kpi-label">Cote juste</div><div class="kpi-val" style="font-size:18px;">${(1 / cProb).toFixed(2)}</div></div>
-      <div class="kpi"><div class="kpi-label">EV combiné</div><div class="kpi-val ${ev > 0 ? "text-emerald" : "text-rose"}" style="font-size:18px;">${fmtSigned(ev, 1, "%")}</div></div>
+      <div class="kpi"><div class="kpi-label">Cote totale</div><div class="kpi-val text-violet" style="font-size:17px;">${fmtDec(cOdd)}</div></div>
+      <div class="kpi"><div class="kpi-label">Cote juste</div><div class="kpi-val" style="font-size:17px;">${fmtDec(1 / cProb)}</div></div>
+      <div class="kpi"><div class="kpi-label">Gain att.</div><div class="kpi-val ${ev > 0 ? "text-emerald" : "text-rose"}" style="font-size:17px;">${fmtSigned(ev, 1, "%")}</div></div>
     </div>
   `;
 }
 
 $("btn-add-odd").addEventListener("click", () => { nvOdds.push(3.50); renderNoVigInputs(); updateNoVig(); });
-$("btn-add-leg").addEventListener("click", () => { parlayLegs.push({ label: `Sélection ${parlayLegs.length + 1}`, odd: 1.90, prob: 54 }); renderParlayInputs(); updateParlay(); });
+$("btn-add-leg").addEventListener("click", () => { parlayLegs.push({ label: `Match ${parlayLegs.length + 1}`, odd: 1.90, prob: 54 }); renderParlayInputs(); updateParlay(); });
 
-/* ================= 6. TRACKER (LOCALSTORAGE) & MONTE CARLO ================= */
+/* ================= 6. JOURNAL & RISQUE ================= */
 function loadBets() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch { return []; } }
 function saveBets(bets) { localStorage.setItem(STORAGE_KEY, JSON.stringify(bets)); }
 
@@ -585,18 +793,12 @@ $("btn-log-bet").addEventListener("click", () => {
   if (!lastVb) return;
   const bets = loadBets();
   bets.unshift({
-    id: `bet_${Date.now()}`,
-    label: lastVb.label || "Pari",
-    odd: lastVb.odd,
-    prob: lastVb.prob,
-    evPct: lastVb.evPct,
-    stakeEur: Math.max(1, +lastVb.stakeEur.toFixed(2)),
-    stakeFrac: lastVb.stakeFrac || 0.01,
-    closeOdd: lastVb.closeOdd,
-    status: "pending", // pending | win | loss | push
+    id: `pari_${Date.now()}`, label: lastVb.label || "Pari", odd: lastVb.odd, prob: lastVb.prob,
+    evPct: lastVb.evPct, stakeEur: Math.max(1, +lastVb.stakeEur.toFixed(2)),
+    stakeFrac: lastVb.stakeFrac || 0.01, closeOdd: lastVb.closeOdd, status: "pending",
   });
   saveBets(bets);
-  showToast("Pari enregistré dans le Journal !");
+  showToast("Pari ajouté au Journal !");
 });
 
 function renderTracker() {
@@ -609,19 +811,19 @@ function renderTracker() {
     else if (b.status === "push") { settled++; }
   });
   const unitVal = (parseFloat($("vb-bk").value) || 1000) * ((parseFloat($("vb-unit").value) || 1) / 100);
-  $("tr-profit").textContent = `${profit >= 0 ? "+" : ""}${profit.toFixed(2)} €`;
+  $("tr-profit").textContent = `${profit >= 0 ? "+" : ""}${fmtDec(profit, 2)} €`;
   $("tr-profit").className = `kpi-val ${profit >= 0 ? "text-emerald" : "text-rose"}`;
-  $("tr-units").textContent = `${(profit / (unitVal || 10)).toFixed(2)} u · ${settled} pari(s) réglé(s)`;
+  $("tr-units").textContent = `${fmtDec(profit / (unitVal || 10), 2)} u · ${settled} réglé(s)`;
   $("tr-yield").textContent = staked > 0 ? fmtSigned((profit / staked) * 100, 2, "%") : "—";
   $("tr-yield").className = `kpi-val ${profit >= 0 ? "text-emerald" : "text-rose"}`;
-  $("tr-winrate").textContent = settled > 0 ? `Win rate: ${fmtPct(wins / settled, 1)}` : "Win rate: —";
+  $("tr-winrate").textContent = settled > 0 ? `Réussite : ${fmtPct(wins / settled, 1)}` : "Réussite : —";
   $("tr-clv").textContent = clvCount > 0 ? fmtSigned(clvSum / clvCount, 2, "%") : "—";
   const brierDenom = bets.filter((b) => b.status === "win" || b.status === "loss").length;
-  $("tr-brier").textContent = brierDenom > 0 ? (brierSum / brierDenom).toFixed(3) : "—";
+  $("tr-brier").textContent = brierDenom > 0 ? fmtDec(brierSum / brierDenom, 3) : "—";
 
   const tb = $("tracker-tbody");
   if (!bets.length) {
-    tb.innerHTML = `<tr><td colspan="7" class="muted">Aucun pari enregistré. Utilise l'onglet « Value Bet & Kelly » pour ajouter tes paris.</td></tr>`;
+    tb.innerHTML = `<tr><td colspan="7" class="muted">Aucun pari enregistré pour l'instant. Passe par « Pari Rentable & Mise » pour ajouter ton premier pari.</td></tr>`;
     return;
   }
   tb.innerHTML = "";
@@ -632,9 +834,9 @@ function renderTracker() {
       : b.status === "push" ? `<span class="badge badge-amber">Remb.</span>`
       : `<div style="display:flex; gap:4px;"><button class="btn btn-xs btn-primary" data-act="win">G</button><button class="btn btn-xs btn-rose" data-act="loss">P</button><button class="btn btn-xs" data-act="push">R</button></div>`;
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td>${b.label}</td><td class="mono">${b.odd.toFixed(2)}</td><td class="mono">${fmtPct(b.prob, 1)}</td>
+    tr.innerHTML = `<td>${b.label}</td><td class="mono">${fmtDec(b.odd)}</td><td class="mono">${fmtPct(b.prob, 1)}</td>
       <td class="mono ${b.evPct >= 0 ? "text-emerald" : "text-rose"}">${fmtSigned(b.evPct, 1, "%")}</td>
-      <td class="mono">${b.stakeEur.toFixed(2)} €</td><td class="mono text-cyan">${clvTxt}</td><td>${statusBadge}</td>`;
+      <td class="mono">${fmtDec(b.stakeEur)} €</td><td class="mono text-cyan">${clvTxt}</td><td>${statusBadge}</td>`;
     tr.querySelectorAll("button").forEach((btn) => {
       btn.addEventListener("click", () => {
         const list = loadBets(); list[idx].status = btn.dataset.act; saveBets(list); renderTracker();
@@ -646,40 +848,35 @@ function renderTracker() {
 
 $("btn-export-bets").addEventListener("click", () => {
   const blob = new Blob([JSON.stringify(loadBets(), null, 2)], { type: "application/json" });
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "destiny-paris-journal.json"; a.click();
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "destiny-journal-paris.json"; a.click();
 });
 $("btn-clear-bets").addEventListener("click", () => {
-  if (confirm("Supprimer tout l'historique du journal ?")) { localStorage.removeItem(STORAGE_KEY); renderTracker(); }
+  if (confirm("Supprimer tout ton journal de paris ?")) { localStorage.removeItem(STORAGE_KEY); renderTracker(); }
 });
 
 function runMC() {
-  const wr = (parseFloat($("mc-wr").value) || 55) / 100;
-  const odd = parseFloat($("mc-odd").value) || 1.95;
+  const wr = (parseFloat($("mc-wr").value) || 55) / 100, odd = parseFloat($("mc-odd").value) || 1.95;
   const stake = (parseFloat($("mc-stake").value) || 2) / 100;
   const N = Math.min(1000, Math.max(50, parseInt($("mc-n").value, 10) || 300));
-  const pathsCount = 600;
-  const paths = Array.from({ length: pathsCount }, () => [1.0]);
-  const maxDDs = [];
+  const pathsCount = 600, paths = Array.from({ length: pathsCount }, () => [1.0]), maxDDs = [];
 
   for (let p = 0; p < pathsCount; p++) {
     let eq = 1.0, peak = 1.0, mdd = 0;
     for (let t = 1; t <= N; t++) {
       eq *= Math.max(1e-4, Math.random() < wr ? 1 + stake * (odd - 1) : 1 - stake);
       if (eq > peak) peak = eq;
-      const dd = (peak - eq) / peak;
-      if (dd > mdd) mdd = dd;
+      const dd = (peak - eq) / peak; if (dd > mdd) mdd = dd;
       paths[p].push(eq);
     }
     maxDDs.push(mdd);
   }
   const pct = (arr, q) => { const s = [...arr].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor((q / 100) * s.length))]; };
   const finals = paths.map((p) => p[N]);
-  $("mc-med").textContent = `${pct(finals, 50).toFixed(2)}x`;
-  $("mc-p5").textContent = `${pct(finals, 5).toFixed(2)}x`;
+  $("mc-med").textContent = `${fmtDec(pct(finals, 50))}×`;
+  $("mc-p5").textContent = `${fmtDec(pct(finals, 5))}×`;
   $("mc-dd").textContent = fmtPct(pct(maxDDs, 95), 1);
 
-  const steps = [];
-  const inc = Math.max(1, Math.floor(N / 28));
+  const steps = [], inc = Math.max(1, Math.floor(N / 28));
   for (let t = 0; t <= N; t += inc) {
     const col = paths.map((p) => p[t]);
     steps.push({ t, p5: pct(col, 5), p25: pct(col, 25), p50: pct(col, 50), p75: pct(col, 75), p95: pct(col, 95) });
@@ -689,8 +886,7 @@ function runMC() {
 
 function drawFanChart(steps) {
   const { ctx, w, h } = setupCanvas($("chart-mc"));
-  const pad = { l: 44, r: 16, t: 18, b: 28 };
-  const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+  const pad = { l: 44, r: 16, t: 18, b: 28 }, pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
   const maxT = steps[steps.length - 1].t;
   const maxY = Math.max(1.5, ...steps.map((s) => s.p95)) * 1.05;
   const minY = Math.min(0.6, ...steps.map((s) => s.p5)) * 0.92;
@@ -711,17 +907,17 @@ function drawFanChart(steps) {
   ctx.beginPath(); steps.forEach((s, i) => (i === 0 ? ctx.moveTo(xp(s.t), yp(s.p50)) : ctx.lineTo(xp(s.t), yp(s.p50))));
   ctx.strokeStyle = "#10b981"; ctx.lineWidth = 2.4; ctx.stroke();
 
-  ctx.fillStyle = "#8f9bb0"; ctx.font = "11px JetBrains Mono, monospace";
-  ctx.textAlign = "right"; ctx.fillText(`${maxY.toFixed(1)}x`, pad.l - 6, pad.t + 8); ctx.fillText("1.0x", pad.l - 6, yp(1) + 4);
-  ctx.textAlign = "center"; ctx.fillText("0", pad.l, h - 9); ctx.fillText(`${maxT} paris`, w - pad.r - 24, h - 9);
+  ctx.fillStyle = "#93a0b5"; ctx.font = "11px JetBrains Mono, monospace";
+  ctx.textAlign = "right"; ctx.fillText(`${fmtDec(maxY, 1)}×`, pad.l - 6, pad.t + 8); ctx.fillText("1,0×", pad.l - 6, yp(1) + 4);
+  ctx.textAlign = "center"; ctx.fillText("0", pad.l, h - 9); ctx.fillText(`${maxT} paris`, w - pad.r - 26, h - 9);
 }
 
 $("btn-run-mc").addEventListener("click", runMC);
 
-/* ================= 7. BAYESIAN, BETA & MCP ================= */
+/* ================= 7. AJUSTEMENT BAYÉSIEN, BETA & IA ================= */
 let evs = [
   { name: "Buteur titulaire absent", pt: 0.72, pf: 0.35 },
-  { name: "Sharp money (cote en baisse)", pt: 0.65, pf: 0.42 },
+  { name: "Cote en forte baisse", pt: 0.65, pf: 0.42 },
 ];
 let lastByPost = 0.6;
 
@@ -729,10 +925,10 @@ function renderBayes() {
   const wrap = $("by-inputs"); wrap.innerHTML = "";
   evs.forEach((e, i) => {
     const row = document.createElement("div"); row.className = "list-row";
-    row.innerHTML = `<input type="text" value="${e.name}" style="flex:2;" />
-      <input type="number" step="0.01" min="0.01" max="0.99" value="${e.pt}" style="width:74px;" title="P(E|H)" />
-      <input type="number" step="0.01" min="0.01" max="0.99" value="${e.pf}" style="width:74px;" title="P(E|~H)" />
-      <button class="btn-icon">×</button>`;
+    row.innerHTML = `<input type="text" value="${e.name}" style="flex:1.8;" placeholder="Info" />
+      <input type="number" step="0.01" min="0.01" max="0.99" value="${e.pt}" style="width:68px;" title="Probabilité si vrai" />
+      <input type="number" step="0.01" min="0.01" max="0.99" value="${e.pf}" style="width:68px;" title="Probabilité si faux" />
+      <button class="btn-icon" aria-label="Supprimer">×</button>`;
     const ins = row.querySelectorAll("input");
     ins[0].addEventListener("input", (ev) => { evs[i].name = ev.target.value; });
     ins[1].addEventListener("input", (ev) => { evs[i].pt = parseFloat(ev.target.value) || 0.5; updateBayes(); });
@@ -760,11 +956,12 @@ function updateBeta() {
 
 $("btn-add-ev").addEventListener("click", () => { evs.push({ name: "Nouvelle info", pt: 0.65, pf: 0.45 }); renderBayes(); updateBayes(); });
 $("by-base").addEventListener("input", updateBayes);
-$("btn-by-vb").addEventListener("click", () => sendToValueBet("Pari ajusté (Bayésien)", 2.0, lastByPost));
+$("btn-by-vb").addEventListener("click", () => sendToValueBet("Pari ajusté selon les infos", 2.0, lastByPost));
 ["bt-w", "bt-l", "bt-a", "bt-b"].forEach((id) => $(id).addEventListener("input", updateBeta));
-$("btn-copy-mcp").addEventListener("click", async () => { await navigator.clipboard.writeText($("mcp-pre").textContent); showToast("Configuration MCP copiée !"); });
+$("btn-copy-mcp").addEventListener("click", async () => { await navigator.clipboard.writeText($("mcp-pre").textContent); showToast("Configuration copiée !"); });
 
-/* Boot */
+/* ================= DÉMARRAGE ================= */
+renderGlossaryGrid();
 renderNoVigInputs();
 renderParlayInputs();
 renderBayes();
