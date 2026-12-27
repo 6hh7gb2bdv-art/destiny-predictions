@@ -516,6 +516,145 @@ pre.code-block {
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+/* Contrôle segmenté natif iOS : Value Bets | Probabilités */
+.seg-control {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  margin-bottom: 10px;
+}
+.seg-btn {
+  min-height: 44px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.seg-btn.active {
+  background: var(--bg-card);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(16, 185, 129, 0.45);
+}
+
+/* Cartes Probabilités 1-N-2 */
+.prob-bar {
+  display: flex;
+  height: 9px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+  gap: 2px;
+}
+.prob-seg-h { background: var(--emerald); height: 100%; }
+.prob-seg-d { background: var(--amber); height: 100%; }
+.prob-seg-a { background: var(--violet); height: 100%; }
+
+.prob-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.prob-hero-main {
+  font-size: 17px;
+  font-weight: 800;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.prob-hero-pct {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--emerald);
+}
+.prob-mini-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.8px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.prob-guard {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 11px;
+  font-size: 12.5px;
+}
+.prob-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.prob-controls select {
+  min-height: 44px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0 10px;
+  width: 100%;
+  min-width: 0;
+}
+.src-badges { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.src-tag {
+  font-family: var(--font-mono);
+  font-size: 9.8px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.04);
+  white-space: nowrap;
+}
+.src-tag.pin { color: #c4b5fd; border-color: rgba(139, 92, 246, 0.45); background: var(--violet-soft); }
+.src-tag.ctx { color: var(--cyan); border-color: rgba(56, 189, 248, 0.4); background: var(--cyan-soft); }
+.badge-orange { background: rgba(249, 115, 22, 0.16); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.42); }
+.bayes-mini {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--violet);
+  border-radius: 9px;
+  padding: 9px 10px;
+  font-size: 12px;
+}
+.card-fold-btn {
+  width: 100%;
+  min-height: 40px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 12.2px;
+  font-weight: 600;
+  cursor: pointer;
+}
+@media (max-width: 1024px) {
+  .prob-controls select { font-size: 16px !important; }
+}
+
 /* ================= iPhone / Mobile (375px–1024px) ================= */
 @media (max-width: 1024px) {
   .app-shell { display: block; }

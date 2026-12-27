@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=9" />
+  <link rel="stylesheet" href="styles.css?v=10" />
 </head>
 <body>
   <!-- Barre compacte iPhone -->
@@ -115,15 +115,44 @@
 
         <div id="quota-alert-banner" class="alert alert-rose" style="display:none;"></div>
 
-        <!-- Filtres rapides (Value Bets uniquement actif par défaut) -->
-        <div class="chip-row" id="opp-filters">
-          <button class="chip active" data-filter="value">Value Bets uniquement</button>
-          <button class="chip" data-filter="all">Tout afficher</button>
-          <button class="chip" data-filter="espn">Signaux gratuits ESPN</button>
+        <!-- Contrôle segmenté : Value Bets | Probabilités -->
+        <div class="seg-control" role="tablist" aria-label="Mode d'affichage">
+          <button class="seg-btn active" id="seg-vb" role="tab" aria-selected="true">Value Bets</button>
+          <button class="seg-btn" id="seg-probs" role="tab" aria-selected="false">Probabilités</button>
         </div>
 
-        <div id="opp-status" class="muted" style="font-size:12px; margin-bottom:10px;"></div>
-        <div class="opp-list" id="opp-list"></div>
+        <!-- Vue Value Bets -->
+        <div id="subview-vb">
+          <div class="chip-row" id="opp-filters">
+            <button class="chip active" data-filter="value">Value Bets uniquement</button>
+            <button class="chip" data-filter="all">Tout afficher</button>
+            <button class="chip" data-filter="espn">Signaux gratuits ESPN</button>
+          </div>
+          <div id="opp-status" class="muted" style="font-size:12px; margin-bottom:10px;"></div>
+          <div class="opp-list" id="opp-list"></div>
+        </div>
+
+        <!-- Vue Probabilités (fusion ESPN Poisson + Pinnacle No-Vig + Bayésien) -->
+        <div id="subview-probs" style="display:none;">
+          <div class="prob-controls">
+            <select id="prob-sort" aria-label="Trier les matchs">
+              <option value="maxprob">Tri : Plus probable</option>
+              <option value="time">Tri : Coup d'envoi</option>
+            </select>
+            <select id="prob-league" aria-label="Filtrer par ligue">
+              <option value="all">Toutes les ligues</option>
+              <option value="Ligue 1">Ligue 1</option>
+              <option value="Premier League">Premier League</option>
+              <option value="Liga">Liga</option>
+              <option value="Serie A">Serie A</option>
+              <option value="Bundesliga">Bundesliga</option>
+              <option value="NFL">NFL</option>
+              <option value="NBA">NBA</option>
+            </select>
+          </div>
+          <div id="prob-status" class="muted" style="font-size:12px; margin-bottom:10px;"></div>
+          <div class="opp-list" id="prob-list"></div>
+        </div>
       </section>
 
       <!-- ================= TAB 2 : JOURNAL ================= -->
@@ -584,7 +613,7 @@
   </div>
 
   <div class="toast" id="toast"></div>
-  <script src="api_client.js?v=9"></script>
-  <script src="app.js?v=9"></script>
+  <script src="api_client.js?v=10"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

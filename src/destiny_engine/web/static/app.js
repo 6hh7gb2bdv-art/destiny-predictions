@@ -505,6 +505,7 @@ $("btn-run-odds-scan").addEventListener("click", async () => {
     }
     renderLeagueCheckboxes();
     renderOppsFeed();
+    renderProbsFeed();
     startCooldownUI();
     $("scan-status-msg").textContent = `OK — ${msgs.join(" · ")}`;
     showToast(msgs.join(" · "));
@@ -548,6 +549,7 @@ $("btn-sync-fixtures").addEventListener("click", async () => {
     const res = await window.DestinyApi.syncDailyFixtures(today);
     renderQuotaAndSummary();
     renderOppsFeed();
+    renderProbsFeed();
     showToast(`Calendrier : ${res.matchedLeagues} matchs liés.`);
   } catch (e) { showToast(`API-Football : ${e.message}`); }
 });
@@ -570,7 +572,311 @@ const FREE_ESPN_LEAGUES = [
   { path: "basketball/nba", label: "NBA" },
 ];
 
+/* ================= VUE SEGMENTÉE : VALUE BETS | PROBABILITÉS ================= */
+let activeSubView = "vb";
+const BAYES_ADJ_KEY = "destiny_bayes_adj_v1";
+let espnRawMatches = []; // Tous les matchs à venir ESPN (gratuits)
+
+function getBayesAdj(matchId) {
+  try { return parseFloat((JSON.parse(localStorage.getItem(BAYES_ADJ_KEY) || "{}"))[matchId] || 0); }
+  catch { return 0; }
+}
+function setBayesAdj(matchId, val) {
+  try {
+    const map = JSON.parse(localStorage.getItem(BAYES_ADJ_KEY) || "{}");
+    map[matchId] = val;
+    localStorage.setItem(BAYES_ADJ_KEY, JSON.stringify(map));
+  } catch { /* ignore */ }
+}
+
+function setSubView(mode) {
+  activeSubView = mode;
+  $("seg-vb").classList.toggle("active", mode === "vb");
+  $("seg-vb").setAttribute("aria-selected", String(mode === "vb"));
+  $("seg-probs").classList.toggle("active", mode === "probs");
+  $("seg-probs").setAttribute("aria-selected", String(mode === "probs"));
+  $("subview-vb").style.display = mode === "vb" ? "block" : "none";
+  $("subview-probs").style.display = mode === "probs" ? "block" : "none";
+  if (mode === "probs") renderProbsFeed();
+}
+$("seg-vb").addEventListener("click", () => setSubView("vb"));
+$("seg-probs").addEventListener("click", () => setSubView("probs"));
+$("prob-sort").addEventListener("change", renderProbsFeed);
+$("prob-league").addEventListener("change", renderProbsFeed);
+
+function normTeamSimple(s) {
+  const clean = (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9\s-]/g, " ").replace(/\s+/g, " ").trim();
+  const aliases = window.DestinyApi.state.teamMapping?.aliases || {};
+  return aliases[clean] || clean;
+}
+function teamsMatchSimple(a, b) {
+  const na = normTeamSimple(a), nb = normTeamSimple(b);
+  if (!na || !nb) return false;
+  if (na === nb || na.includes(nb) || nb.includes(na)) return true;
+  const ta = new Set(na.split(" ").filter((t) => t.length >= 3));
+  const tb = new Set(nb.split(" ").filter((t) => t.length >= 3));
+  let hit = 0; ta.forEach((t) => { if (tb.has(t)) hit++; });
+  return hit >= 1 && hit / Math.max(1, Math.min(ta.size, tb.size)) >= 0.6;
+}
+
+function computePoisson1x2(lh, la, rho = -0.05) {
+  const mat = Array.from({ length: 9 }, () => Array(9).fill(0));
+  let sum = 0;
+  for (let h = 0; h <= 8; h++) {
+    const ph = poissonPmf(h, lh);
+    for (let a = 0; a <= 8; a++) {
+      let p = ph * poissonPmf(a, la);
+      if (h === 0 && a === 0) p *= Math.max(0, 1 - lh * la * rho);
+      else if (h === 0 && a === 1) p *= Math.max(0, 1 + lh * rho);
+      else if (h === 1 && a === 0) p *= Math.max(0, 1 + la * rho);
+      else if (h === 1 && a === 1) p *= Math.max(0, 1 - rho);
+      mat[h][a] = p; sum += p;
+    }
+  }
+  let pH = 0, pD = 0, pA = 0;
+  for (let h = 0; h <= 8; h++) for (let a = 0; a <= 8; a++) {
+    const p = mat[h][a] / sum;
+    if (h > a) pH += p; else if (h === a) pD += p; else pA += p;
+  }
+  return [pH, pD, pA];
+}
+
+function estimateLambdasFromCache(leaguePath, homeName, awayName) {
+  const parsed = standingsCache[leaguePath];
+  if (!parsed || !parsed.teams.length) return null;
+  const ht = parsed.teams.find((t) => teamsMatchSimple(t.name, homeName) || teamsMatchSimple(t.fullName, homeName));
+  const at = parsed.teams.find((t) => teamsMatchSimple(t.name, awayName) || teamsMatchSimple(t.fullName, awayName));
+  if (!ht || !at) return null;
+  const avg = Math.max(0.5, parsed.avgGF);
+  const lh = Math.max(0.3, Math.min(4.2, avg * ((ht.gf / ht.gp) / avg) * ((at.ga / at.gp) / avg) * 1.1));
+  const la = Math.max(0.3, Math.min(4.2, avg * ((at.gf / at.gp) / avg) * ((ht.ga / ht.gp) / avg) * 0.9));
+  return [lh, la];
+}
+
+function applyLogOddsShift(probs, bestIdx, deltaLogOdds) {
+  if (!deltaLogOdds || Math.abs(deltaLogOdds) < 0.005) return probs;
+  const p0 = Math.min(0.995, Math.max(0.005, probs[bestIdx]));
+  const newLo = Math.log(p0 / (1 - p0)) + deltaLogOdds;
+  const newP = 1 / (1 + Math.exp(-newLo));
+  const restOld = Math.max(1e-6, 1 - p0);
+  const restNew = 1 - newP;
+  return probs.map((p, i) => (i === bestIdx ? newP : p * (restNew / restOld)));
+}
+
+function findCachedPinnacleAndBestFR(match) {
+  const leagues = window.DestinyApi.state.liveOdds?.leagues || {};
+  let pinProbs = null;
+  let bestFR = { odds: [0, 0, 0] };
+  let oddsKeyBase = null;
+  let leagueKeyFound = null;
+
+  Object.entries(leagues).forEach(([lk, entry]) => {
+    const ev = (entry?.events || []).find((e) => teamsMatchSimple(e.home_team, match.homeTeam) && teamsMatchSimple(e.away_team, match.awayTeam));
+    if (!ev) return;
+    oddsKeyBase = ev.id;
+    leagueKeyFound = lk;
+    const bms = ev.bookmakers || [];
+    const pin = bms.find((b) => b.key === "pinnacle");
+    const pinM = pin?.markets?.find((m) => m.key === "h2h");
+    if (pinM && pinM.outcomes?.length >= 2) {
+      const oH = pinM.outcomes.find((o) => teamsMatchSimple(o.name, ev.home_team));
+      const oD = pinM.outcomes.find((o) => o.name.toLowerCase() === "draw");
+      const oA = pinM.outcomes.find((o) => teamsMatchSimple(o.name, ev.away_team));
+      const arr = oD ? [oH?.price, oD?.price, oA?.price] : [oH?.price, oA?.price];
+      if (arr.every((x) => Number(x) > 1)) {
+        const fair = removeVigPower(arr.map(Number));
+        pinProbs = oD ? fair : [fair[0], 0, fair[1]];
+      }
+    }
+    bms.filter((b) => b.key !== "pinnacle").forEach((bm) => {
+      const m = bm.markets?.find((x) => x.key === "h2h");
+      if (!m) return;
+      const oH = Number(m.outcomes.find((o) => teamsMatchSimple(o.name, ev.home_team))?.price || 0);
+      const oD = Number(m.outcomes.find((o) => o.name.toLowerCase() === "draw")?.price || 0);
+      const oA = Number(m.outcomes.find((o) => teamsMatchSimple(o.name, ev.away_team))?.price || 0);
+      if (oH > bestFR.odds[0]) { bestFR.odds[0] = oH; bestFR.bookH = bm.title || bm.key; bestFR.nameH = ev.home_team; }
+      if (oD > bestFR.odds[1]) { bestFR.odds[1] = oD; bestFR.bookD = bm.title || bm.key; bestFR.nameD = "Draw"; }
+      if (oA > bestFR.odds[2]) { bestFR.odds[2] = oA; bestFR.bookA = bm.title || bm.key; bestFR.nameA = ev.away_team; }
+    });
+  });
+
+  return { pinProbs, bestFR, oddsKeyBase, leagueKeyFound };
+}
+
+function findCachedFixtureId(match) {
+  const fixtures = window.DestinyApi.state.matchContext?.fixtures || [];
+  return fixtures.find((f) => teamsMatchSimple(f.home, match.homeTeam) && teamsMatchSimple(f.away, match.awayTeam))?.id || null;
+}
+
+function buildConsolidatedMatch(m) {
+  const isSoccer = m.leaguePath.startsWith("soccer/");
+  let espnProbs = null;
+  let espnSrc = "ESPN Poisson";
+  if (isSoccer) {
+    const lams = estimateLambdasFromCache(m.leaguePath, m.homeTeam, m.awayTeam);
+    if (lams) espnProbs = computePoisson1x2(lams[0], lams[1]);
+  }
+  if (!espnProbs && m.dkOdds && m.dkOdds.length >= 2) {
+    const raw = removeVigProportional(m.dkOdds.map((x) => x.odd));
+    espnProbs = isSoccer && raw.length === 3 ? raw : [raw[0], 0, raw[1]];
+    espnSrc = "ESPN / DK";
+  }
+  if (!espnProbs) return null;
+
+  const { pinProbs, bestFR, oddsKeyBase, leagueKeyFound } = findCachedPinnacleAndBestFR(m);
+  let fused = pinProbs
+    ? [0.7 * pinProbs[0] + 0.3 * espnProbs[0], 0.7 * pinProbs[1] + 0.3 * espnProbs[1], 0.7 * pinProbs[2] + 0.3 * espnProbs[2]]
+    : [...espnProbs];
+  const fSum = fused.reduce((a, b) => a + b, 0);
+  fused = fused.map((p) => p / fSum);
+
+  let baseBestIdx = 0;
+  if (fused[2] > fused[baseBestIdx]) baseBestIdx = 2;
+  if (isSoccer && fused[1] > fused[baseBestIdx]) baseBestIdx = 1;
+
+  const adj = getBayesAdj(m.eventId);
+  const finalProbs = applyLogOddsShift(fused, baseBestIdx, adj);
+  const maxIdx = baseBestIdx;
+  const maxProb = finalProbs[maxIdx];
+
+  const frOdd = bestFR.odds[maxIdx] > 1 ? bestFR.odds[maxIdx] : 0;
+  const dkMatch = m.dkOdds?.find((x) => x.idx === maxIdx)?.odd || 0;
+  const marketOdd = frOdd || dkMatch;
+  const marketBook = frOdd ? (maxIdx === 0 ? bestFR.bookH : maxIdx === 1 ? bestFR.bookD : bestFR.bookA) : (dkMatch ? "DraftKings" : null);
+  const edge = marketOdd > 1 ? (maxProb - 1 / marketOdd) * 100 : null;
+
+  const fixtureId = findCachedFixtureId(m);
+  const inj = fixtureId ? window.DestinyApi.state.matchContext.injuries?.[String(fixtureId)] : null;
+  const lin = fixtureId ? window.DestinyApi.state.matchContext.lineups?.[String(fixtureId)] : null;
+
+  return {
+    ...m, isSoccer, espnProbs, espnSrc, pinProbs, finalProbs, maxIdx, maxProb,
+    adj, marketOdd, marketBook, edge, fixtureId, inj, lin, oddsKeyBase, leagueKeyFound,
+    outcomeName: maxIdx === 0 ? m.homeTeam : maxIdx === 1 ? "Match nul" : m.awayTeam,
+    oddsOutcomeKey: oddsKeyBase ? `${oddsKeyBase}_${maxIdx === 0 ? bestFR.nameH : maxIdx === 1 ? "Draw" : bestFR.nameA}` : null,
+  };
+}
+
+function renderProbsFeed() {
+  const list = $("prob-list");
+  if (!list) return;
+  const sortMode = $("prob-sort").value;
+  const lgFilter = $("prob-league").value;
+  const api = window.DestinyApi;
+
+  let items = espnRawMatches.map(buildConsolidatedMatch).filter(Boolean);
+  if (lgFilter !== "all") items = items.filter((x) => x.leagueLabel === lgFilter);
+  if (sortMode === "time") items.sort((a, b) => new Date(a.commenceTime || 0) - new Date(b.commenceTime || 0));
+  else items.sort((a, b) => b.maxProb - a.maxProb);
+
+  $("prob-status").textContent = items.length
+    ? `${items.length} match(s) · Fusion 70% Pinnacle (si cache) + 30% ESPN · tri ${sortMode === "time" ? "par heure" : "par probabilité"}`
+    : "Chargement des matchs et classements ESPN…";
+
+  list.innerHTML = "";
+  items.slice(0, 24).forEach((m) => {
+    const dt = m.commenceTime ? new Date(m.commenceTime).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+    const pH = m.finalProbs[0] * 100, pD = m.finalProbs[1] * 100, pA = m.finalProbs[2] * 100;
+    const srcTags = `<span class="src-tag">ESPN</span>${m.pinProbs ? `<span class="src-tag pin">+Pinnacle</span>` : ""}${m.inj ? `<span class="src-tag ctx">+Blessures</span>` : ""}${m.lin ? `<span class="src-tag ctx">+Compos</span>` : ""}`;
+
+    let guardHtml = `<span class="dim">Aucune cote dispo</span>`;
+    if (m.marketOdd > 1 && m.edge !== null) {
+      const bdg = m.edge >= 1.5 ? `<span class="badge badge-emerald">Value ${fmtSigned(m.edge, 1, "%")}</span>`
+        : m.edge <= -1.5 ? `<span class="badge badge-orange">Trop cher</span>`
+        : `<span class="badge badge-muted">Prix juste</span>`;
+      guardHtml = `<span><strong>${m.marketBook}</strong> · <span class="mono">${fmtDec(m.marketOdd)}</span></span>${bdg}`;
+    }
+
+    const lockMin = api.lineupMinutesUntilUnlock(m.commenceTime);
+    const note = api.getEvidenceNote(m.eventId);
+    let ctxDetail = "";
+    if (m.inj) ctxDetail += m.inj.items.length ? `<div><strong>Blessures :</strong> ${m.inj.items.slice(0, 4).map((x) => x.player).join(", ")}</div>` : `<div class="muted">${m.inj.warning || "Aucune blessure."}</div>`;
+    if (m.lin) ctxDetail += m.lin.teams.length ? `<div><strong>Compos :</strong> ${m.lin.teams.map((t) => `${t.team} (${t.formation || "?"})`).join(" · ")}</div>` : `<div class="muted">${m.lin.warning || "Compos non publiées."}</div>`;
+
+    const card = document.createElement("div");
+    card.className = `opp-card ${m.edge !== null && m.edge >= 1.5 ? "is-value" : ""}`;
+    card.innerHTML = `
+      <div class="opp-head">
+        <div style="min-width:0;"><div class="opp-title">${m.homeTeam} vs ${m.awayTeam}</div><div class="opp-meta">${m.leagueLabel} · ${dt}</div></div>
+        <div class="src-badges">${srcTags}</div>
+      </div>
+      <div class="prob-hero">
+        <span class="prob-hero-main">${m.outcomeName}</span>
+        <span class="prob-hero-pct">${Math.round(m.maxProb * 100)}%</span>
+      </div>
+      <div class="prob-bar">
+        <div class="prob-seg-h" style="width:${pH.toFixed(1)}%"></div>
+        ${m.isSoccer ? `<div class="prob-seg-d" style="width:${pD.toFixed(1)}%"></div>` : ""}
+        <div class="prob-seg-a" style="width:${pA.toFixed(1)}%"></div>
+      </div>
+      <div class="prob-mini-row">
+        <span>${m.homeTeam} ${Math.round(pH)}%</span>
+        ${m.isSoccer ? `<span>Nul ${Math.round(pD)}%</span>` : ""}
+        <span>${m.awayTeam} ${Math.round(pA)}%</span>
+      </div>
+      <div class="prob-guard">${guardHtml}</div>
+      <button class="card-fold-btn" data-act="toggle">Détail sources & Vérif API ▾</button>
+      <div class="opp-details" data-role="details" style="display:none;">
+        <div class="bayes-mini">
+          <div><strong>${m.espnSrc} :</strong> ${Math.round(m.espnProbs[0]*100)}% ${m.isSoccer ? `/ ${Math.round(m.espnProbs[1]*100)}% ` : ""}/ ${Math.round(m.espnProbs[2]*100)}%</div>
+          ${m.pinProbs ? `<div><strong>Pinnacle No-Vig :</strong> ${Math.round(m.pinProbs[0]*100)}% ${m.isSoccer ? `/ ${Math.round(m.pinProbs[1]*100)}% ` : ""}/ ${Math.round(m.pinProbs[2]*100)}%</div>` : `<div class="dim">Pinnacle non scanné (100% ESPN utilisé)</div>`}
+          <div style="margin-top:7px;">
+            <div style="display:flex;justify-content:space-between;"><span>Ajustement bayésien (${m.outcomeName})</span><span class="mono text-violet" data-role="adj-lbl">${fmtSigned(m.adj, 2, " lo")}</span></div>
+            <input type="range" min="-1.2" max="1.2" step="0.05" value="${m.adj}" data-role="adj-slider" />
+          </div>
+          <input class="evidence-note-input" type="text" placeholder="Note bayésienne (ex : buteur absent)" value="${note.replace(/"/g, "&quot;")}" />
+        </div>
+        ${ctxDetail ? `<div class="ctx-info">${ctxDetail}</div>` : ""}
+        ${m.isSoccer ? `<div class="ctx-row">
+          <button class="btn btn-xs" data-act="inj" ${!m.fixtureId ? "disabled" : ""}>Blessures (1 req)</button>
+          <button class="btn btn-xs" data-act="lin" ${(!m.fixtureId || lockMin > 0) ? "disabled" : ""}>${lockMin > 0 ? `Compos H-60 (${lockMin}m)` : "Compos H-60 (1 req)"}</button>
+        </div>` : ""}
+        <div class="opp-actions">
+          <button class="btn btn-primary btn-sm" style="flex:1;" data-act="log" ${!(m.marketOdd > 1) ? "disabled" : ""}>Enregistrer le pari</button>
+          <button class="btn btn-sm" data-act="info">Infos</button>
+        </div>
+      </div>
+    `;
+
+    card.querySelector('[data-act="toggle"]').addEventListener("click", (e) => {
+      const det = card.querySelector('[data-role="details"]');
+      const open = det.style.display === "none";
+      det.style.display = open ? "flex" : "none";
+      e.target.textContent = open ? "Masquer les détails ▴" : "Détail sources & Vérif API ▾";
+    });
+    card.querySelector('[data-role="adj-slider"]').addEventListener("change", (e) => {
+      setBayesAdj(m.eventId, parseFloat(e.target.value));
+      renderProbsFeed();
+    });
+    card.querySelector(".evidence-note-input").addEventListener("input", (e) => api.setEvidenceNote(m.eventId, e.target.value));
+    card.querySelector('[data-act="info"]').addEventListener("click", () => openMatchDetails(m.leaguePath, m.eventId, m.homeTeam, m.awayTeam));
+    card.querySelector('[data-act="log"]').addEventListener("click", () => {
+      if (!(m.marketOdd > 1)) return;
+      quickLogBet({
+        label: `${m.homeTeam} vs ${m.awayTeam} — ${m.outcomeName} (${m.marketBook || "Marché"})`,
+        odd: m.marketOdd, prob: m.maxProb, evPct: (m.maxProb * m.marketOdd - 1) * 100, stakeFrac: 0.015,
+        leagueKey: m.leagueKeyFound, oddsKey: m.oddsOutcomeKey,
+      });
+    });
+    const bInj = card.querySelector('[data-act="inj"]');
+    if (bInj) bInj.addEventListener("click", async () => {
+      if (!confirm("Charger Blessures & Suspensions (1 req API-Football) ?")) return;
+      try { await api.fetchFixtureInjuries(m.fixtureId); renderQuotaAndSummary(); renderProbsFeed(); } catch (e) { showToast(e.message); }
+    });
+    const bLin = card.querySelector('[data-act="lin"]');
+    if (bLin) bLin.addEventListener("click", async () => {
+      if (!confirm("Charger Compositions officielles (1 req API-Football) ?")) return;
+      try { await api.fetchFixtureLineups(m.fixtureId, m.commenceTime); renderQuotaAndSummary(); renderProbsFeed(); } catch (e) { showToast(e.message); }
+    });
+
+    list.appendChild(card);
+  });
+}
+
 async function loadFreeEspnSignals() {
+  await Promise.allSettled(
+    ["soccer/fra.1", "soccer/eng.1", "soccer/esp.1", "soccer/ita.1", "soccer/ger.1"].map((lp) => loadStandingsForPoisson(lp))
+  );
   const resAll = await Promise.allSettled(
     FREE_ESPN_LEAGUES.map((lg) =>
       fetch(`https://site.api.espn.com/apis/site/v2/sports/${lg.path}/scoreboard`)
@@ -579,6 +885,7 @@ async function loadFreeEspnSignals() {
     )
   );
   const out = [];
+  const rawMatches = [];
   resAll.forEach((r) => {
     if (r.status !== "fulfilled") return;
     const { lg, events } = r.value;
@@ -586,18 +893,28 @@ async function loadFreeEspnSignals() {
       const comp = (ev.competitions || [])[0] || {};
       const statusFr = translateStatus(ev.status?.type?.description || ev.status?.type?.shortDetail);
       if (statusFr === "Terminé") return;
-      const o = (comp.odds || [])[0];
-      if (!o) return;
       const comps = comp.competitors || [];
       const home = comps.find((c) => c.homeAway === "home") || comps[0];
       const away = comps.find((c) => c.homeAway === "away") || comps[1];
       if (!home || !away) return;
       const hName = home.team?.shortDisplayName || home.team?.displayName || "Dom.";
       const aName = away.team?.shortDisplayName || away.team?.displayName || "Ext.";
-      const ml = o.moneyline || {};
+      const o = (comp.odds || [])[0];
+      const ml = o?.moneyline || {};
       const hC = amToDec(ml.home?.close?.odds), hO = amToDec(ml.home?.open?.odds);
       const aC = amToDec(ml.away?.close?.odds), aO = amToDec(ml.away?.open?.odds);
-      const dC = amToDec(o.drawOdds?.moneyLine);
+      const dC = amToDec(o?.drawOdds?.moneyLine);
+      const dkOdds = [];
+      if (hC && hC > 1) dkOdds.push({ idx: 0, odd: hC });
+      if (dC && dC > 1) dkOdds.push({ idx: 1, odd: dC });
+      if (aC && aC > 1) dkOdds.push({ idx: 2, odd: aC });
+
+      rawMatches.push({
+        eventId: String(ev.id), leaguePath: lg.path, leagueLabel: lg.label,
+        homeTeam: hName, awayTeam: aName, commenceTime: ev.date, dkOdds,
+      });
+
+      if (!o) return;
       const mls = [hC, dC, aC].filter((x) => x && x > 1);
       if (mls.length < 2) return;
       const vig = (mls.reduce((s, x) => s + 1 / x, 0) - 1) * 100;
@@ -621,7 +938,9 @@ async function loadFreeEspnSignals() {
   });
   out.sort((a, b) => b.dropPts - a.dropPts || a.vig - b.vig);
   espnDeals = out;
+  espnRawMatches = rawMatches;
   renderOppsFeed();
+  if (activeSubView === "probs") renderProbsFeed();
 }
 
 function quickLogBet({ label, odd, prob, evPct, stakeFrac, leagueKey = null, oddsKey = null }) {
