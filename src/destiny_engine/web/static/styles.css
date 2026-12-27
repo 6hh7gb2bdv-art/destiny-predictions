@@ -171,7 +171,8 @@ body {
 .form-W { background: var(--emerald-soft); color: var(--emerald); border: 1px solid rgba(16,185,129,0.35); }
 .form-D { background: var(--amber-soft); color: var(--amber); border: 1px solid rgba(245,158,11,0.35); }
 .form-L { background: var(--rose-soft); color: var(--rose); border: 1px solid rgba(244,63,94,0.35); }
-.leader-item { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 12.8px; }
+.leader-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 12.6px; }
+.leader-item span:last-child { text-align: right; flex-shrink: 0; }
 
 .hamburger-btn {
   width: 38px;
