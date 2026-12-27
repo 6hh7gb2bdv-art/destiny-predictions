@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body>
   <!-- Barre compacte mobile (iPhone) -->
@@ -25,7 +25,8 @@
       <div class="mobile-title" id="mobile-page-title">Meilleures occasions</div>
     </div>
     <div class="mobile-topbar-actions">
-      <button class="btn btn-sm" id="btn-mobile-guide" style="padding:6px 10px;">Guide ?</button>
+      <button class="btn btn-sm" id="btn-mobile-settings" style="padding:6px 9px;" aria-label="Réglages API">API</button>
+      <button class="btn btn-sm" id="btn-mobile-guide" style="padding:6px 9px;">Guide ?</button>
     </div>
   </header>
 
@@ -92,8 +93,9 @@
       </div>
 
       <div class="sidebar-footer">
+        <button class="btn btn-sm btn-block" id="btn-open-settings" style="margin-bottom:9px;">⚙ Réglages API & Proxy</button>
         <div><span class="status-dot"></span><strong>Cotes en direct actives</strong></div>
-        <div class="dim" style="margin-top:4px;">Données ESPN / DraftKings · En ligne</div>
+        <div class="dim" style="margin-top:4px;">ESPN / DraftKings · Options B & C</div>
       </div>
     </aside>
 
@@ -103,9 +105,62 @@
         <div class="topbar">
           <div>
             <h1>Meilleures occasions du jour</h1>
-            <p>Analyse automatique en direct de 9 championnats : repère les <strong>fortes baisses de cote</strong> <button class="help-btn" data-term="mouvement">?</button> et les <strong>marchés à faible marge</strong> <button class="help-btn" data-term="marge">?</button>.</p>
+            <p>Signaux gratuits ESPN + scanner manuel <strong>Pinnacle vs bookmakers FR</strong> (The Odds API & API-Football, zéro appel auto).</p>
           </div>
-          <button class="btn btn-primary btn-sm" id="btn-scan-deals">Actualiser le scan</button>
+          <div style="display:flex; gap:7px; flex-wrap:wrap;">
+            <button class="btn btn-sm" id="btn-export-snapshot">Télécharger snapshot JSON</button>
+            <button class="btn btn-primary btn-sm" id="btn-scan-deals">Actualiser ESPN</button>
+          </div>
+        </div>
+
+        <!-- Barre de contrôle Quotas & Pacing (Options B & C) -->
+        <div class="quota-bar">
+          <div class="quota-pill" id="quota-odds-pill">
+            <div class="quota-head"><span>The Odds API (500/mois)</span><span class="mono" id="quota-odds-pacing">Rythme : —</span></div>
+            <div class="quota-val" id="quota-odds-val">— / 500 restantes</div>
+            <div class="pacing-track"><div class="pacing-fill" id="quota-odds-bar" style="width:100%;"></div></div>
+            <div class="quota-sub" id="quota-odds-updated">Dernière maj : cache local</div>
+          </div>
+          <div class="quota-pill" id="quota-fb-pill">
+            <div class="quota-head"><span>API-Football (100/jour)</span><span class="mono" id="quota-fb-cache">Calendrier : —</span></div>
+            <div class="quota-val" id="quota-fb-val">— / 100 aujourd'hui</div>
+            <div class="pacing-track"><div class="pacing-fill" id="quota-fb-bar" style="width:100%;"></div></div>
+            <div class="quota-sub" id="quota-fb-updated">Dernière maj : cache local</div>
+          </div>
+        </div>
+
+        <div id="quota-alert-banner" class="alert alert-rose" style="display:none;"></div>
+
+        <!-- Panneau manuel de scan multi-bookmakers & API-Football -->
+        <details class="guide-item" id="scanner-panel" style="margin-bottom:14px;">
+          <summary>Scanner Multi-Bookmakers (Pinnacle vs Unibet / Betclic / Winamax)</summary>
+          <div class="guide-body">
+            <div style="display:flex; flex-wrap:wrap; gap:7px; margin-bottom:10px;">
+              <button class="btn btn-sm" id="btn-prefilter-events">Pré-filtrer matchs 72h (0 crédit)</button>
+              <button class="btn btn-sm" id="btn-sync-fixtures">Calendrier API-Football (1 req)</button>
+              <button class="btn btn-sm" id="btn-snapshot-clv">Snapshot CLV (groupé par ligue)</button>
+            </div>
+            <div class="muted" style="font-size:11.8px; margin-bottom:4px;">Ligues à scanner (auto-décochées si aucun match 72h ou cache frais &lt; 10 min) :</div>
+            <div class="league-check-grid" id="odds-league-checks"></div>
+            <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:10px; font-size:12px;">
+              <label style="display:inline-flex; align-items:center; gap:4px;"><input type="checkbox" checked disabled /> <strong>h2h (1×)</strong></label>
+              <label style="display:inline-flex; align-items:center; gap:4px;"><input type="checkbox" id="mkt-totals" /> totals (+1×)</label>
+              <label style="display:inline-flex; align-items:center; gap:4px;"><input type="checkbox" id="mkt-spreads" /> spreads (+1×)</label>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+              <button class="btn btn-primary btn-sm" id="btn-run-odds-scan" style="flex:1;">Lancer le scan — Coût : 0 crédit</button>
+              <span class="dim mono" style="font-size:11.5px;" id="scan-status-msg">Zéro crédit consommé sans clic</span>
+            </div>
+          </div>
+        </details>
+
+        <!-- Résultats Value Bets Pinnacle vs FR -->
+        <div id="pro-vb-section" style="margin-bottom:16px; display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:9px; flex-wrap:wrap; gap:6px;">
+            <strong style="font-size:14.5px; color:#fff;">Value Bets détectés (Pinnacle sans marge vs FR)</strong>
+            <span class="badge badge-emerald" id="pro-vb-count">0</span>
+          </div>
+          <div class="match-grid" id="pro-vb-container"></div>
         </div>
 
         <div class="kpi-grid" style="margin-bottom:14px;">
@@ -744,6 +799,26 @@
     </main>
   </div>
 
+  <!-- Fenêtre Réglages API & Proxy (localStorage uniquement) -->
+  <div class="help-modal-backdrop" id="settings-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="help-modal" style="max-width:480px; max-height:88vh; overflow-y:auto;">
+      <div class="help-modal-head">
+        <h4 class="help-modal-title" id="settings-modal-title">Réglages API & Proxy</h4>
+        <button class="help-modal-close" id="settings-modal-close" aria-label="Fermer">×</button>
+      </div>
+      <p class="muted" style="font-size:12px; margin:0 0 12px;">Stocké <strong>uniquement dans ton navigateur (localStorage)</strong>. Aucune clé n'est envoyée sur GitHub.</p>
+      <div class="field"><label>ODDS_API_KEY (The Odds API v4)</label><input type="password" id="set-odds-key" placeholder="Saisis ta clé secrète" autocomplete="off" /></div>
+      <div class="field"><label>API_FOOTBALL_KEY (API-Football v3)</label><input type="password" id="set-fb-key" placeholder="Saisis ta clé secrète" autocomplete="off" /></div>
+      <div class="field"><label>WORKER_PROXY_URL (optionnel, Cloudflare Worker)</label><input type="text" id="set-proxy-url" placeholder="https://mon-worker.workers.dev" autocomplete="off" /></div>
+      <div class="field"><label>ADMIN_TOKEN (optionnel, si proxy actif)</label><input type="password" id="set-admin-token" placeholder="Token Bearer du Worker" autocomplete="off" /></div>
+      <div class="field"><label>Bookmakers cibles (max 10 clés, séparées par virgule)</label><input type="text" id="set-bookmakers" /></div>
+      <div style="display:flex; gap:8px; margin-top:12px;">
+        <button class="btn btn-primary" id="btn-save-settings" style="flex:1;">Enregistrer</button>
+        <button class="btn btn-rose" id="btn-clear-keys">Vider les clés locales</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Fenêtre Détails & Joueurs du match -->
   <div class="help-modal-backdrop" id="match-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="match-modal-title">
     <div class="help-modal" style="max-width:520px; max-height:86vh; overflow-y:auto;">
@@ -768,6 +843,7 @@
   </div>
 
   <div class="toast" id="toast"></div>
-  <script src="app.js?v=5"></script>
+  <script src="api_client.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

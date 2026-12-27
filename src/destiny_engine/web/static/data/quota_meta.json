@@ -1,0 +1,15 @@
+{
+  "odds_api": {
+    "remaining": null,
+    "used": null,
+    "limit": 500,
+    "last_updated": null
+  },
+  "api_football": {
+    "remaining": null,
+    "limit": 100,
+    "used_today": 0,
+    "utc_day": null,
+    "last_updated": null
+  }
+}

@@ -299,7 +299,7 @@ $("help-modal-backdrop").addEventListener("click", (e) => {
   if (e.target === $("help-modal-backdrop")) closeHelp();
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { closeHelp(); closeDrawer(); closeMatchModal(); }
+  if (e.key === "Escape") { closeHelp(); closeDrawer(); closeMatchModal(); closeSettingsModal(); }
 });
 document.addEventListener("click", (e) => {
   const btn = e.target.closest(".help-btn");
@@ -662,7 +662,8 @@ function movementTag(openDec, closeDec) {
   return `<span class="mov ${cls}">${arrow} ${fmtDec(openDec)}</span>`;
 }
 
-function sendToValueBet(label, decOdd, fairProb = null) {
+function sendToValueBet(label, decOdd, fairProb = null, meta = null) {
+  pendingBetMeta = meta || { leagueKey: null, oddsKey: null };
   $("vb-label").value = label;
   $("vb-odds").value = decOdd.toFixed(2);
   $("vb-am").value = decToAm(decOdd);
@@ -845,6 +846,7 @@ function drawKellyChart(odd, prob, recStake, fullK) {
 }
 
 let lastVb = null;
+let pendingBetMeta = { leagueKey: null, oddsKey: null };
 function updateValueBet() {
   const odd = Math.max(1.01, parseFloat($("vb-odds").value) || 2.0);
   const prob = Math.min(0.99, Math.max(0.01, (parseFloat($("vb-prob").value) || 50) / 100));
@@ -887,7 +889,7 @@ function updateValueBet() {
     annTxt = "Négatif";
   }
 
-  lastVb = { label: $("vb-label").value, odd, prob, evPct, stakeFrac: recStake, stakeEur: recStake * bk, closeOdd: closeOdd > 1 ? closeOdd : null, clv };
+  lastVb = { label: $("vb-label").value, odd, prob, evPct, stakeFrac: recStake, stakeEur: recStake * bk, closeOdd: closeOdd > 1 ? closeOdd : null, clv, leagueKey: pendingBetMeta.leagueKey, oddsKey: pendingBetMeta.oddsKey };
 
   $("vb-badge").className = `badge ${passes ? "badge-emerald" : "badge-rose"}`;
   $("vb-badge").textContent = passes ? (remainingTheme <= 0 ? "PLAFOND ATTEINT" : "PARI RENTABLE") : "À ÉVITER / TROP JUSTE";
@@ -1199,7 +1201,8 @@ $("btn-log-bet").addEventListener("click", () => {
   bets.unshift({
     id: `pari_${Date.now()}`, label: lastVb.label || "Pari", odd: lastVb.odd, prob: lastVb.prob,
     evPct: lastVb.evPct, stakeEur: Math.max(1, +lastVb.stakeEur.toFixed(2)),
-    stakeFrac: lastVb.stakeFrac || 0.01, closeOdd: lastVb.closeOdd, status: "pending",
+    stakeFrac: lastVb.stakeFrac || 0.01, closeOdd: lastVb.closeOdd,
+    leagueKey: lastVb.leagueKey || null, oddsKey: lastVb.oddsKey || null, status: "pending",
   });
   saveBets(bets);
   showToast("Pari ajouté au Journal !");
@@ -1636,15 +1639,343 @@ async function loadRealBacktestReport() {
   }
 }
 
-/* ================= DÉMARRAGE ================= */
+/* ================= OPTIONS B & C : QUOTA, PACING, PINNACLE VS FR & API-FOOTBALL ================= */
+const selectedOddsLeagues = new Set(["soccer_france_ligue_one", "soccer_epl"]);
+
+function openSettingsModal() {
+  const s = window.DestinyApi.getSettings();
+  $("set-odds-key").value = s.oddsApiKey;
+  $("set-fb-key").value = s.apiFootballKey;
+  $("set-proxy-url").value = s.workerProxyUrl;
+  $("set-admin-token").value = s.adminToken;
+  $("set-bookmakers").value = s.bookmakers;
+  $("settings-modal-backdrop").classList.add("open");
+}
+function closeSettingsModal() { $("settings-modal-backdrop").classList.remove("open"); }
+
+$("btn-open-settings").addEventListener("click", openSettingsModal);
+$("btn-mobile-settings").addEventListener("click", openSettingsModal);
+$("settings-modal-close").addEventListener("click", closeSettingsModal);
+$("settings-modal-backdrop").addEventListener("click", (e) => { if (e.target === $("settings-modal-backdrop")) closeSettingsModal(); });
+
+$("btn-save-settings").addEventListener("click", () => {
+  window.DestinyApi.saveSettings({
+    oddsApiKey: $("set-odds-key").value,
+    apiFootballKey: $("set-fb-key").value,
+    workerProxyUrl: $("set-proxy-url").value,
+    adminToken: $("set-admin-token").value,
+    bookmakers: $("set-bookmakers").value,
+  });
+  closeSettingsModal();
+  renderQuotaBar();
+  showToast("Réglages API enregistrés localement.");
+});
+
+$("btn-clear-keys").addEventListener("click", () => {
+  if (confirm("Effacer toutes les clés API stockées dans ce navigateur ?")) {
+    window.DestinyApi.clearKeys();
+    openSettingsModal();
+    showToast("Clés locales effacées.");
+  }
+});
+
+$("btn-export-snapshot").addEventListener("click", () => {
+  window.DestinyApi.exportSnapshots();
+  showToast("Snapshot JSON téléchargé !");
+});
+
+function fmtLastUpdate(iso) {
+  if (!iso) return "cache local";
+  return new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+
+function renderQuotaBar() {
+  const api = window.DestinyApi;
+  const qo = api.state.quota.odds_api;
+  const qf = api.state.quota.api_football;
+  const pacing = api.getPacingPerDay();
+
+  const remO = qo.remaining;
+  const pctO = remO !== null ? Math.min(100, Math.max(0, (remO / (qo.limit || 500)) * 100)) : 100;
+  $("quota-odds-val").textContent = remO !== null ? `${remO} / ${qo.limit || 500} restantes` : `— / ${qo.limit || 500} restantes`;
+  $("quota-odds-bar").style.width = `${pctO}%`;
+  $("quota-odds-pacing").textContent = pacing !== null ? `Rythme : ${fmtDec(pacing, 1)}/j` : `Reste ${api.remainingDaysInMonth()} j`;
+  $("quota-odds-updated").textContent = `Dernière maj : ${fmtLastUpdate(qo.last_updated)}${qo.used !== null ? ` · utilisé : ${qo.used}` : ""}`;
+  $("quota-odds-pill").classList.toggle("danger", remO !== null && remO < 20);
+
+  const remF = qf.remaining !== null ? qf.remaining : Math.max(0, (qf.limit || 100) - (qf.used_today || 0));
+  const pctF = Math.min(100, Math.max(0, (remF / (qf.limit || 100)) * 100));
+  $("quota-fb-val").textContent = `${remF} / ${qf.limit || 100} aujourd'hui`;
+  $("quota-fb-bar").style.width = `${pctF}%`;
+  const fixDate = api.state.matchContext.fixtures_date;
+  $("quota-fb-cache").textContent = fixDate ? `Cal. : ${fixDate}` : "Cal. : non sync.";
+  $("quota-fb-updated").textContent = `Dernière maj : ${fmtLastUpdate(qf.last_updated)}`;
+  $("quota-fb-pill").classList.toggle("danger", remF < 10);
+
+  const alerts = [];
+  if (remO !== null && remO < 20) alerts.push(`Quota The Odds API critique (${remO} crédits restants).`);
+  if (remF < 10) alerts.push(`Quota API-Football critique (${remF} requêtes restantes aujourd'hui).`);
+  const banner = $("quota-alert-banner");
+  if (alerts.length) { banner.style.display = "block"; banner.textContent = alerts.join(" · "); }
+  else { banner.style.display = "none"; }
+}
+
+function getSelectedMarkets() {
+  const m = ["h2h"];
+  if ($("mkt-totals")?.checked) m.push("totals");
+  if ($("mkt-spreads")?.checked) m.push("spreads");
+  return m;
+}
+
+function updateScanCostPreview() {
+  const btn = $("btn-run-odds-scan");
+  if (!btn) return;
+  const nLeagues = selectedOddsLeagues.size;
+  const mMult = getSelectedMarkets().length;
+  const cost = nLeagues * mMult;
+  const cd = window.DestinyApi.checkCooldown();
+  if (cd > 0) {
+    btn.disabled = true;
+    btn.textContent = `Pause anti-double-clic (${cd}s)…`;
+  } else {
+    btn.disabled = cost === 0;
+    btn.textContent = `Lancer le scan — Coût : ${cost} crédit${cost > 1 ? "s" : ""}`;
+  }
+}
+
+function renderLeagueCheckboxes() {
+  const wrap = $("odds-league-checks");
+  if (!wrap) return;
+  const api = window.DestinyApi;
+  wrap.innerHTML = "";
+  api.ODDS_LEAGUES.forEach((lg) => {
+    const ageMin = api.leagueAgeMinutes(lg.key);
+    const isFresh = ageMin !== null && ageMin < 10;
+    const preCount = api.state.prefilterEvents[lg.key];
+    if (isFresh || preCount === 0) selectedOddsLeagues.delete(lg.key);
+
+    let tagHtml = "";
+    if (isFresh) tagHtml = `<span class="chk-tag ok">Frais (${Math.max(1, Math.floor(ageMin))}m)</span>`;
+    else if (preCount === 0) tagHtml = `<span class="chk-tag">0 match</span>`;
+    else if (typeof preCount === "number") tagHtml = `<span class="chk-tag ok">${preCount} m.</span>`;
+
+    const lab = document.createElement("label");
+    lab.className = "chk-pill";
+    lab.innerHTML = `<span class="chk-pill-left"><input type="checkbox" ${selectedOddsLeagues.has(lg.key) ? "checked" : ""} /><span>${lg.label}</span></span>${tagHtml}`;
+    lab.querySelector("input").addEventListener("change", (e) => {
+      if (e.target.checked) selectedOddsLeagues.add(lg.key);
+      else selectedOddsLeagues.delete(lg.key);
+      updateScanCostPreview();
+    });
+    wrap.appendChild(lab);
+  });
+  updateScanCostPreview();
+}
+
+["mkt-totals", "mkt-spreads"].forEach((id) => {
+  if ($(id)) $(id).addEventListener("change", updateScanCostPreview);
+});
+
+$("btn-prefilter-events").addEventListener("click", async () => {
+  $("scan-status-msg").textContent = "Pré-filtre gratuit en cours (0 crédit)…";
+  try {
+    await window.DestinyApi.prefilterUpcomingEvents(72);
+    renderLeagueCheckboxes();
+    $("scan-status-msg").textContent = "Pré-filtre 72h terminé (0 crédit consommé).";
+    showToast("Ligues sans match décochées (0 crédit).");
+  } catch (e) {
+    $("scan-status-msg").textContent = e.message;
+  }
+});
+
+let cooldownTimer = null;
+function startCooldownUI() {
+  if (cooldownTimer) clearInterval(cooldownTimer);
+  cooldownTimer = setInterval(() => {
+    updateScanCostPreview();
+    if (window.DestinyApi.checkCooldown() <= 0) { clearInterval(cooldownTimer); cooldownTimer = null; }
+  }, 1000);
+}
+
+$("btn-run-odds-scan").addEventListener("click", async () => {
+  const leagues = [...selectedOddsLeagues];
+  const markets = getSelectedMarkets();
+  const cost = leagues.length * markets.length;
+  if (!leagues.length) return;
+  if (!confirm(`Confirmer l'appel The Odds API ?\nCoût estimé : ${cost} crédit(s) (${leagues.length} ligue(s) × ${markets.length} marché(s)).`)) return;
+  $("scan-status-msg").textContent = "Scan en cours…";
+  try {
+    const res = await window.DestinyApi.scanSelectedLeagues(leagues, markets);
+    renderQuotaBar();
+    renderLeagueCheckboxes();
+    renderProValueBets();
+    startCooldownUI();
+    $("scan-status-msg").textContent = `OK : ${res.successCount} ligue(s), ${res.totalValueBets} opportunités.${res.errors.length ? " Erreurs : " + res.errors.join(", ") : ""}`;
+    showToast(`${res.totalValueBets} Value Bets analysés !`);
+  } catch (e) {
+    startCooldownUI();
+    $("scan-status-msg").textContent = `Erreur (cache conservé) : ${e.message}`;
+    showToast("Erreur API — dernier snapshot conservé.");
+  }
+});
+
+$("btn-snapshot-clv").addEventListener("click", async () => {
+  const openBets = loadBets().filter((b) => b.status === "pending" && b.leagueKey);
+  if (!openBets.length) {
+    showToast("Aucun pari ouvert lié à une ligue Odds API.");
+    return;
+  }
+  const uniqueLeagues = [...new Set(openBets.map((b) => b.leagueKey))];
+  if (!confirm(`Snapshot CLV groupé sur ${uniqueLeagues.length} ligue(s) (Coût : ${uniqueLeagues.length} crédit(s), jamais par match individuel) ?`)) return;
+  try {
+    const res = await window.DestinyApi.snapshotCLVForOpenBets(openBets);
+    const bets = loadBets();
+    let updated = 0;
+    bets.forEach((b) => {
+      if (b.status === "pending" && b.oddsKey && res.closingFairById[b.oddsKey]) {
+        b.closeOdd = res.closingFairById[b.oddsKey];
+        updated++;
+      }
+    });
+    saveBets(bets);
+    renderQuotaBar();
+    startCooldownUI();
+    showToast(`CLV mise à jour sur ${updated} pari(s) !`);
+  } catch (e) {
+    showToast(e.message);
+  }
+});
+
+$("btn-sync-fixtures").addEventListener("click", async () => {
+  const today = new Date().toISOString().slice(0, 10);
+  if (window.DestinyApi.state.matchContext.fixtures_date === today) {
+    if (!confirm(`Le calendrier du ${today} est déjà en cache (24h). Forcer un nouvel appel (1 req) ?`)) return;
+  } else {
+    if (!confirm(`Synchroniser le calendrier API-Football du ${today} ? (Coût : 1 requête)`)) return;
+  }
+  try {
+    const res = await window.DestinyApi.syncDailyFixtures(today);
+    renderQuotaBar();
+    renderProValueBets();
+    showToast(`Calendrier sync : ${res.matchedLeagues} matchs dans tes 5 ligues.`);
+  } catch (e) {
+    showToast(`Erreur API-Football : ${e.message}`);
+  }
+});
+
+function renderProValueBets() {
+  const api = window.DestinyApi;
+  const sec = $("pro-vb-section");
+  const wrap = $("pro-vb-container");
+  const vbs = api.state.liveOdds?.value_bets || [];
+  if (!vbs.length) { sec.style.display = "none"; return; }
+  sec.style.display = "block";
+  const positive = vbs.filter((v) => v.edgeNet > 0);
+  $("pro-vb-count").textContent = `${positive.length} value bet(s) / ${vbs.length}`;
+  const pinned = api.getPinned();
+
+  // Affiche d'abord les value bets positifs + épinglés (max 15)
+  const display = [...vbs].sort((a, b) => (pinned.has(b.id) ? 1 : 0) - (pinned.has(a.id) ? 1 : 0) || b.evPct - a.evPct).slice(0, 15);
+  wrap.innerHTML = "";
+
+  display.forEach((v) => {
+    const isPin = pinned.has(v.id);
+    const unlocked = v.edgeNet > 0 || isPin;
+    const inj = v.fixtureId ? api.state.matchContext.injuries?.[String(v.fixtureId)] : null;
+    const lin = v.fixtureId ? api.state.matchContext.lineups?.[String(v.fixtureId)] : null;
+    const lockMin = api.lineupMinutesUntilUnlock(v.commenceTime);
+    const evNote = api.getEvidenceNote(v.id);
+
+    let ctxHtml = "";
+    if (unlocked && v.isSoccer) {
+      let detailsHtml = "";
+      if (inj) {
+        detailsHtml += inj.items.length
+          ? `<div style="margin-top:5px;"><strong>Blessures :</strong> ${inj.items.slice(0, 5).map((x) => `${x.player} (${x.team})`).join(", ")}</div>`
+          : `<div class="muted" style="margin-top:5px;">${inj.warning || "Aucune blessure signalée."}</div>`;
+      }
+      if (lin) {
+        detailsHtml += lin.teams.length
+          ? `<div style="margin-top:5px;"><strong>Compos :</strong> ${lin.teams.map((t) => `${t.team} (${t.formation || "?"})`).join(" · ")}</div>`
+          : `<div class="muted" style="margin-top:5px;">${lin.warning || "Compos indisponibles."}</div>`;
+      }
+      const noFixMsg = !v.fixtureId ? `<div class="dim" style="margin-top:4px;">Match non relié — lance « Calendrier API-Football (1 req) ».</div>` : "";
+      ctxHtml = `
+        <div class="ctx-box">
+          <strong>Contexte & Alerte Bayésienne</strong>
+          ${noFixMsg}
+          <div class="ctx-actions">
+            <button class="btn btn-xs" data-act="inj" ${!v.fixtureId ? "disabled" : ""}>Blessures (1 req)</button>
+            <button class="btn btn-xs" data-act="lin" ${(!v.fixtureId || lockMin > 0) ? "disabled" : ""}>${lockMin > 0 ? `Compos H-60 (${lockMin}m)` : "Compos officielles (1 req)"}</button>
+          </div>
+          ${detailsHtml}
+          <input class="evidence-note-input" type="text" placeholder="Note bayésienne (ex : buteur absent → ajuster proba)" value="${evNote.replace(/"/g, "&quot;")}" />
+        </div>`;
+    }
+
+    const card = document.createElement("div");
+    card.className = `vb-pro-card ${v.edgeNet > 0 ? "" : "negative"}`;
+    card.innerHTML = `
+      <div class="deal-head">
+        <span class="dim" style="font-size:11.5px;">${v.leagueLabel} · ${v.bestBook}</span>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button class="pin-btn ${isPin ? "pinned" : ""}" data-act="pin" title="Épingler">${isPin ? "★" : "☆"}</button>
+          <span class="badge ${v.edgeNet > 0 ? "badge-emerald" : "badge-amber"}">EV ${fmtSigned(v.evPct, 1, "%")}</span>
+        </div>
+      </div>
+      <div>
+        <div class="deal-pick">${v.outcome}</div>
+        <div class="deal-match">${v.matchLabel}</div>
+      </div>
+      <div class="deal-stats">
+        <div class="deal-stat"><span>${v.bestBook}</span><strong class="text-emerald">${fmtDec(v.bestOdd)}</strong></div>
+        <div class="deal-stat"><span>Pin. juste</span><strong class="text-violet">${fmtDec(v.fairOdd)}</strong></div>
+        <div class="deal-stat"><span>Kelly ¼</span><strong class="text-cyan">${fmtPct(v.kellyFrac, 1)}</strong></div>
+      </div>
+      ${ctxHtml}
+      <button class="btn btn-primary btn-sm btn-block" data-act="analyze">Analyser ce pari →</button>
+    `;
+
+    card.querySelector('[data-act="pin"]').addEventListener("click", () => { api.togglePinned(v.id); renderProValueBets(); });
+    card.querySelector('[data-act="analyze"]').addEventListener("click", () => {
+      sendToValueBet(`${v.matchLabel} — ${v.outcome} (${v.bestBook})`, v.bestOdd, v.fairProb, {
+        leagueKey: v.leagueKey,
+        oddsKey: `${v.eventId}_${v.outcome}`,
+      });
+    });
+    const bInj = card.querySelector('[data-act="inj"]');
+    if (bInj) bInj.addEventListener("click", async () => {
+      if (!confirm("Charger Blessures & Suspensions sur API-Football (Coût : 1 req) ?")) return;
+      try { await api.fetchFixtureInjuries(v.fixtureId); renderQuotaBar(); renderProValueBets(); }
+      catch (e) { showToast(`API-Football : ${e.message}`); }
+    });
+    const bLin = card.querySelector('[data-act="lin"]');
+    if (bLin) bLin.addEventListener("click", async () => {
+      if (!confirm("Charger Compositions officielles sur API-Football (Coût : 1 req) ?")) return;
+      try { await api.fetchFixtureLineups(v.fixtureId, v.commenceTime); renderQuotaBar(); renderProValueBets(); }
+      catch (e) { showToast(`API-Football : ${e.message}`); }
+    });
+    const noteIn = card.querySelector(".evidence-note-input");
+    if (noteIn) noteIn.addEventListener("input", (e) => api.setEvidenceNote(v.id, e.target.value));
+
+    wrap.appendChild(card);
+  });
+}
+
+/* ================= DÉMARRAGE (ZÉRO APPEL API PAYANTE) ================= */
 renderGlossaryGrid();
 renderNoVigInputs();
 renderParlayInputs();
 renderBayes();
 updateMobileHeaderButtons();
-scanAllLeagues();
 updateValueBet();
 updatePoisson();
+window.DestinyApi.loadLocalCache().then(() => {
+  renderQuotaBar();
+  renderLeagueCheckboxes();
+  renderProValueBets();
+});
+scanAllLeagues();
 window.addEventListener("resize", () => {
   const active = document.querySelector(".view.active")?.id?.replace("view-", "");
   if (active === "value") updateValueBet();
