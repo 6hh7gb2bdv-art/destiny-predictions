@@ -570,6 +570,9 @@ pre.code-block {
   .league-pills::-webkit-scrollbar { display: none; }
 
   /* Empêche le zoom auto Safari iOS sur les champs */
+  .odds-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+  /* Empêche le zoom auto Safari iOS sur les champs */
   .field input[type="number"], .field input[type="text"], .field select, .list-row input {
     font-size: 16px;
     padding: 10px 10px;

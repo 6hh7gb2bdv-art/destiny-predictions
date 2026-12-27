@@ -338,7 +338,10 @@ async function loadLeague(leaguePath) {
       const aName = away.team?.shortDisplayName || away.team?.displayName || "Extérieur";
       const hScore = home.score !== undefined && home.score !== "" ? home.score : "";
       const aScore = away.score !== undefined && away.score !== "" ? away.score : "";
-      const status = translateStatus(ev.status?.type?.description || ev.status?.type?.shortDetail);
+      const rawStatus = String(ev.status?.type?.description || ev.status?.type?.shortDetail || "");
+      const status = translateStatus(rawStatus);
+      const isUpcoming = status === "À venir" || rawStatus.toLowerCase().includes("scheduled") || rawStatus.toLowerCase().includes("pre");
+      const scoreDisplay = (!isUpcoming && hScore !== "" && aScore !== "") ? `${hScore} – ${aScore}` : "vs";
       const dateStr = ev.date ? new Date(ev.date).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
 
       const o = (comp.odds || [])[0];
@@ -385,7 +388,7 @@ async function loadLeague(leaguePath) {
         <div class="match-meta"><span>${dateStr}</span><span class="badge badge-cyan">${status}</span></div>
         <div class="match-teams">
           <div class="team-name">${hName}</div>
-          <div class="team-score">${hScore !== "" ? `${hScore} – ${aScore}` : "vs"}</div>
+          <div class="team-score">${scoreDisplay}</div>
           <div class="team-name" style="text-align:right;">${aName}</div>
         </div>
         ${oddsHtml}
