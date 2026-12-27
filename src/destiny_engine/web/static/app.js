@@ -159,6 +159,56 @@ const GLOSSARY = {
     title: "Serveur IA (MCP)",
     body: "Un connecteur qui permet à ton assistant IA (Claude, Cursor…) d'appeler directement les vrais outils de calcul et les vraies cotes au lieu d'inventer des réponses.",
     example: "Exemple : tu pourras lui demander « Analyse PSG-OM et calcule ma mise idéale » et il utilisera ce moteur automatiquement."
+  },
+  commission: {
+    title: "Commission du site (%)",
+    body: "Frais prélevés sur le gain ou le contrat (0% sur un bookmaker classique comme Unibet, mais 2% à 5% sur une bourse de paris ou un marché de prédiction).",
+    example: "Exemple : si tu paies 2% de commission, ton avantage réel baisse d'autant."
+  },
+  rendement_annuel: {
+    title: "Rendement annualisé",
+    body: "Ton argent bloqué pendant 6 mois rapporte moins vite que le même gain en 1 jour. Cet indicateur permet de comparer un pari court terme et un pari long terme.",
+    example: "Exemple : gagner +3% en 30 jours équivaut à ~46%/an, mais +3% en 300 jours n'est que ~3,9%/an !"
+  },
+  plafond_theme: {
+    title: "Plafond par match / thème",
+    body: "5 paris sur le même match (ex : PSG gagne + Mbappé marque + Over 2,5) ne sont pas indépendants : c'est presque le même pari ! Ce plafond évite de tout perdre d'un coup.",
+    example: "Exemple : si tu as déjà misé 10% sur un événement et que le plafond est à 15%, il ne reste que 5% autorisés."
+  },
+  niveaux_preuve: {
+    title: "Les 4 niveaux de preuve",
+    body: "Un bon taux de réussite ne prouve rien si tu joues des cotes à 1,05. Monte en mise seulement quand tu franchis les niveaux : Réussite < Bénéfice < Avantage prouvé (t > 3) < Battre la clôture (CLV).",
+    example: "Exemple : 19 victoires sur 20 à cote 1,05 donnent 95% de réussite mais 0 € de bénéfice !"
+  },
+  bonferroni: {
+    title: "Correction des idées testées (Bonferroni)",
+    body: "Si tu testes 100 stratégies au hasard, une finira par paraître géniale juste par chance. Plus tu testes d'idées, plus le seuil de preuve doit être élevé.",
+    example: "Exemple : 1 idée testée demande t > 2,0. 100 idées testées demandent t > 3,5 !"
+  },
+  t_stat: {
+    title: "Score t (Test du hasard)",
+    body: "Mesure si tes résultats s'expliquent par la chance ou par un vrai talent. Au-dessus de 2,0, ça commence à devenir sérieux ; au-dessus de 3,0, c'est très solide.",
+    example: "Exemple : un score t de 0,5 sur 20 paris veut dire que c'est très probablement du hasard."
+  },
+  sample_size: {
+    title: "Nombre de paris nécessaires",
+    body: "Plus ton avantage par pari est petit, plus il faut de paris pour prouver que tu n'as pas juste eu de la chance.",
+    example: "Exemple : avec 10% d'avantage, ~110 paris suffisent. Avec 2% d'avantage, il en faut près de 2 750 !"
+  },
+  log_loss: {
+    title: "Log Loss (Pénalité des grosses erreurs)",
+    body: "Comme le score de Brier, mais punit très durement quand tu es sûr à 99% et que tu te trompes. Plus c'est bas, mieux c'est.",
+    example: "Exemple : dire toujours 50% donne 0,693."
+  },
+  calibration: {
+    title: "Diagramme de calibration",
+    body: "Compare ce que tu as annoncé avec ce qui est vraiment arrivé. Si tes points suivent la diagonale, tes pourcentages sont honnêtes.",
+    example: "Exemple : si à chaque fois que tu dis 80% le pari ne gagne que 60% du temps, tu es trop confiant."
+  },
+  longshot: {
+    title: "Biais Favoris vs Outsiders",
+    body: "Historiquement, les très grosses cotes (outsiders) sont souvent surévaluées par le public et les favoris légèrement sous-évalués. Vérifie ici tes propres tranches de cotes.",
+    example: "Exemple : une valeur négative sur les grosses cotes indique qu'elles te coûtent de l'argent sur la durée."
   }
 };
 
@@ -807,25 +857,44 @@ function updateValueBet() {
   const km = parseFloat($("vb-km").value) || 0.25;
   const cap = (parseFloat($("vb-cap").value) || 5) / 100;
   const unitPct = parseFloat($("vb-unit").value) || 1.0;
+  const commPct = (parseFloat($("vb-comm").value) || 0) / 100;
+  const days = Math.max(0.05, parseFloat($("vb-days").value) || 1);
+  const themeUsed = (parseFloat($("vb-theme-used").value) || 0) / 100;
+  const themeCap = (parseFloat($("vb-theme-cap").value) || 15) / 100;
   const closeOdd = parseFloat($("vb-close").value);
+
+  // Cote nette après commission éventuelle (ex : Betfair / Polymarket)
+  const netOdd = 1 + (odd - 1) * (1 - commPct);
 
   $("lbl-vb-prob").textContent = fmtPct(prob, 1);
   $("lbl-vb-km").textContent = `${fmtDec(km, 2)}×${km === 0.25 ? " (Quart)" : km === 0.5 ? " (Demi)" : km === 1 ? " (Plein)" : ""}`;
 
   const implied = 1 / odd;
   const fair = 1 / prob;
-  const edge = prob - implied;
-  const evPct = (prob * odd - 1) * 100;
-  const b = odd - 1;
+  const edge = prob - (1 / netOdd);
+  const evFrac = prob * netOdd - 1;
+  const evPct = evFrac * 100;
+  const b = Math.max(1e-6, netOdd - 1);
   const fullK = Math.max(0, (b * prob - (1 - prob)) / b);
   const passes = edge > err && evPct > 0;
-  const recStake = passes ? Math.min(cap, fullK * km) : 0;
+  const remainingTheme = Math.max(0, themeCap - themeUsed);
+  const recStake = passes ? Math.min(cap, remainingTheme, fullK * km) : 0;
   const clv = closeOdd && closeOdd > 1 ? ((odd / closeOdd) - 1) * 100 : null;
+
+  // Rendement annualisé (pdf/1 §13)
+  let annTxt = "—";
+  if (evFrac > 0) {
+    const logG = (365 / days) * Math.log1p(evFrac);
+    if (logG > 25) annTxt = "> 1e10%";
+    else annTxt = `${fmtDec((Math.expm1(logG)) * 100, 1)}% / an`;
+  } else if (evFrac < 0) {
+    annTxt = "Négatif";
+  }
 
   lastVb = { label: $("vb-label").value, odd, prob, evPct, stakeFrac: recStake, stakeEur: recStake * bk, closeOdd: closeOdd > 1 ? closeOdd : null, clv };
 
   $("vb-badge").className = `badge ${passes ? "badge-emerald" : "badge-rose"}`;
-  $("vb-badge").textContent = passes ? "PARI RENTABLE" : "À ÉVITER / TROP JUSTE";
+  $("vb-badge").textContent = passes ? (remainingTheme <= 0 ? "PLAFOND ATTEINT" : "PARI RENTABLE") : "À ÉVITER / TROP JUSTE";
 
   $("kpi-vb-ev").textContent = fmtSigned(evPct, 2, "%");
   $("kpi-vb-ev").className = `kpi-val ${evPct > 0 ? "text-emerald" : "text-rose"}`;
@@ -839,10 +908,13 @@ function updateValueBet() {
 
   $("kpi-vb-fk").textContent = fmtPct(fullK, 1);
   $("kpi-vb-clv").textContent = clv !== null ? `Clôture : ${fmtSigned(clv, 2, "%")}` : "Clôture : —";
+  $("kpi-vb-ann").textContent = annTxt;
 
-  $("vb-reason").textContent = passes
-    ? `Ton avantage (${fmtDec(edge * 100, 1)}%) dépasse ta marge d'erreur (${fmtDec(err * 100, 1)}%). La cote est intéressante.`
-    : `Avantage (${fmtDec(edge * 100, 1)}%) trop faible face à ta marge d'erreur (${fmtDec(err * 100, 1)}%). Mieux vaut passer ce pari.`;
+  $("vb-reason").textContent = !passes
+    ? `Avantage (${fmtDec(edge * 100, 1)}%) trop faible face à ta marge d'erreur (${fmtDec(err * 100, 1)}%). Mieux vaut passer ce pari.`
+    : remainingTheme <= 0
+    ? `Plafond d'exposition du match/thème atteint (${fmtDec(themeCap * 100, 0)}%). N'ajoute pas de risque corrélé.`
+    : `Ton avantage (${fmtDec(edge * 100, 1)}%) dépasse ta marge d'erreur (${fmtDec(err * 100, 1)}%). La cote est intéressante.`;
   $("vb-gate-lbl").textContent = `Seuil : ${fmtDec(err * 100, 1)}%`;
 
   const scale = Math.max(12, Math.abs(edge * 100) * 1.4, err * 100 * 1.4);
@@ -850,13 +922,13 @@ function updateValueBet() {
   $("vb-bar").style.background = passes ? "var(--emerald)" : "var(--rose)";
   $("vb-marker").style.left = `${Math.max(0, Math.min(100, ((err * 100) / scale) * 100))}%`;
 
-  drawKellyChart(odd, prob, recStake, fullK);
+  drawKellyChart(netOdd, prob, recStake, fullK);
 }
 
 $("vb-odds").addEventListener("input", () => { $("vb-am").value = decToAm(parseFloat($("vb-odds").value)); updateValueBet(); });
 $("vb-am").addEventListener("input", () => { const d = amToDec($("vb-am").value); if (d) $("vb-odds").value = d.toFixed(2); updateValueBet(); });
 $("vb-prob-range").addEventListener("input", (e) => { $("vb-prob").value = e.target.value; updateValueBet(); });
-["vb-prob", "vb-err", "vb-bk", "vb-km", "vb-cap", "vb-unit", "vb-close"].forEach((id) => {
+["vb-prob", "vb-err", "vb-bk", "vb-km", "vb-cap", "vb-unit", "vb-comm", "vb-days", "vb-theme-used", "vb-theme-cap", "vb-close"].forEach((id) => {
   $(id).addEventListener("input", () => { if (id === "vb-prob") $("vb-prob-range").value = $("vb-prob").value; updateValueBet(); });
 });
 
@@ -1086,11 +1158,16 @@ function updateNoVig() {
 function renderParlayInputs() {
   const wrap = $("parlay-inputs"); wrap.innerHTML = "";
   parlayLegs.forEach((leg, i) => {
-    const row = document.createElement("div"); row.className = "list-row";
-    row.innerHTML = `<input type="text" value="${leg.label}" style="flex:1.3;" placeholder="Match" />
-      <input type="number" step="0.01" min="1.02" value="${leg.odd}" style="width:74px;" title="Cote" />
-      <input type="number" step="0.5" min="1" max="99" value="${leg.prob}" style="width:70px;" title="%" />
-      <button class="btn-icon" aria-label="Supprimer">×</button>`;
+    const row = document.createElement("div"); row.className = "row-card";
+    row.innerHTML = `
+      <div class="row-card-top">
+        <input type="text" value="${leg.label}" placeholder="Nom du match" />
+        <button class="btn-icon" aria-label="Supprimer">×</button>
+      </div>
+      <div class="row-card-bottom">
+        <div class="mini-field"><span>Cote décimale</span><input type="number" step="0.01" min="1.02" value="${leg.odd}" /></div>
+        <div class="mini-field"><span>Mes chances (%)</span><input type="number" step="0.5" min="1" max="99" value="${leg.prob}" /></div>
+      </div>`;
     const ins = row.querySelectorAll("input");
     ins[0].addEventListener("input", (e) => { parlayLegs[i].label = e.target.value; });
     ins[1].addEventListener("input", (e) => { parlayLegs[i].odd = parseFloat(e.target.value) || 1.5; updateParlay(); });
@@ -1132,15 +1209,74 @@ $("btn-log-bet").addEventListener("click", () => {
   showToast("Pari ajouté au Journal !");
 });
 
+function drawCalibrationChart(settled) {
+  const { ctx, w, h } = setupCanvas($("chart-cal"));
+  const pad = { l: 42, r: 18, t: 18, b: 28 }, pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+  const xp = (x) => pad.l + x * pw, yp = (y) => pad.t + ph - y * ph;
+
+  ctx.strokeStyle = "rgba(255,255,255,0.25)"; ctx.setLineDash([5, 4]);
+  ctx.beginPath(); ctx.moveTo(xp(0), yp(0)); ctx.lineTo(xp(1), yp(1)); ctx.stroke(); ctx.setLineDash([]);
+
+  if (!settled.length) {
+    ctx.fillStyle = "#616d84"; ctx.font = "12.5px Inter, sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("Règle quelques paris (G/P) pour afficher ta courbe", w / 2, h / 2);
+    return;
+  }
+
+  const bins = [];
+  for (let i = 0; i < 5; i++) {
+    const lo = i * 0.2, hi = (i + 1) * 0.2;
+    const grp = settled.filter((b) => (b.prob >= lo && b.prob < hi) || (i === 4 && b.prob === 1));
+    if (!grp.length) continue;
+    bins.push({
+      f: grp.reduce((s, b) => s + b.prob, 0) / grp.length,
+      o: grp.reduce((s, b) => s + (b.status === "win" ? 1 : 0), 0) / grp.length,
+    });
+  }
+  if (bins.length >= 2) {
+    ctx.beginPath(); bins.forEach((b, i) => (i === 0 ? ctx.moveTo(xp(b.f), yp(b.o)) : ctx.lineTo(xp(b.f), yp(b.o))));
+    ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.2; ctx.stroke();
+  }
+  bins.forEach((b) => {
+    ctx.fillStyle = "#10b981"; ctx.beginPath(); ctx.arc(xp(b.f), yp(b.o), 5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.2; ctx.stroke();
+  });
+
+  ctx.fillStyle = "#93a0b5"; ctx.font = "11px JetBrains Mono, monospace";
+  ctx.textAlign = "right"; ctx.fillText("100%", pad.l - 5, pad.t + 8); ctx.fillText("0%", pad.l - 5, h - pad.b + 4);
+  ctx.textAlign = "center"; ctx.fillText("Proba annoncée", pad.l + pw / 2, h - 8);
+}
+
 function renderTracker() {
   const bets = loadBets();
-  let profit = 0, staked = 0, wins = 0, settled = 0, brierSum = 0, clvSum = 0, clvCount = 0;
+  const trials = Math.max(1, parseInt($("tr-trials")?.value, 10) || 1);
+  let profit = 0, staked = 0, wins = 0, settled = 0, brierSum = 0, mktBrierSum = 0, llSum = 0, clvSum = 0, clvCount = 0, clvWins = 0;
+  const wl = [];
+  const edges = [];
+
   bets.forEach((b) => {
-    if (b.closeOdd && b.closeOdd > 1) { clvSum += (b.odd / b.closeOdd - 1) * 100; clvCount++; }
-    if (b.status === "win") { profit += b.stakeEur * (b.odd - 1); staked += b.stakeEur; wins++; settled++; brierSum += Math.pow(b.prob - 1, 2); }
-    else if (b.status === "loss") { profit -= b.stakeEur; staked += b.stakeEur; settled++; brierSum += Math.pow(b.prob - 0, 2); }
-    else if (b.status === "push") { settled++; }
+    if (b.closeOdd && b.closeOdd > 1) {
+      const c = (b.odd / b.closeOdd - 1) * 100;
+      clvSum += c; clvCount++; if (c > 0) clvWins++;
+    }
+    if (b.status === "win" || b.status === "loss") {
+      const o = b.status === "win" ? 1 : 0;
+      const imp = 1 / b.odd;
+      const f = Math.min(0.999, Math.max(0.001, b.prob));
+      brierSum += Math.pow(f - o, 2);
+      mktBrierSum += Math.pow(imp - o, 2);
+      llSum += -(o * Math.log(f) + (1 - o) * Math.log(1 - f));
+      edges.push(o - imp);
+      wl.push(b);
+      profit += o === 1 ? b.stakeEur * (b.odd - 1) : -b.stakeEur;
+      staked += b.stakeEur;
+      if (o === 1) wins++;
+      settled++;
+    } else if (b.status === "push") {
+      settled++;
+    }
   });
+
   const unitVal = (parseFloat($("vb-bk").value) || 1000) * ((parseFloat($("vb-unit").value) || 1) / 100);
   $("tr-profit").textContent = `${profit >= 0 ? "+" : ""}${fmtDec(profit, 2)} €`;
   $("tr-profit").className = `kpi-val ${profit >= 0 ? "text-emerald" : "text-rose"}`;
@@ -1148,9 +1284,59 @@ function renderTracker() {
   $("tr-yield").textContent = staked > 0 ? fmtSigned((profit / staked) * 100, 2, "%") : "—";
   $("tr-yield").className = `kpi-val ${profit >= 0 ? "text-emerald" : "text-rose"}`;
   $("tr-winrate").textContent = settled > 0 ? `Réussite : ${fmtPct(wins / settled, 1)}` : "Réussite : —";
-  $("tr-clv").textContent = clvCount > 0 ? fmtSigned(clvSum / clvCount, 2, "%") : "—";
-  const brierDenom = bets.filter((b) => b.status === "win" || b.status === "loss").length;
-  $("tr-brier").textContent = brierDenom > 0 ? fmtDec(brierSum / brierDenom, 3) : "—";
+  const avgClv = clvCount > 0 ? clvSum / clvCount : null;
+  $("tr-clv").textContent = avgClv !== null ? fmtSigned(avgClv, 2, "%") : "—";
+  $("tr-clv-rate").textContent = clvCount > 0 ? `Battu : ${fmtPct(clvWins / clvCount, 0)} (${clvCount})` : "Objectif : > +1,5%";
+
+  const nWL = wl.length;
+  const brier = nWL > 0 ? brierSum / nWL : null;
+  const mktBrier = nWL > 0 ? mktBrierSum / nWL : null;
+  const bss = (brier !== null && mktBrier && mktBrier > 0) ? 1 - (brier / mktBrier) : null;
+  $("tr-brier").textContent = brier !== null ? fmtDec(brier, 3) : "—";
+  $("tr-bss").textContent = bss !== null ? `Skill Score : ${fmtSigned(bss, 2, "")}` : "Hasard = 0,250";
+  $("tr-logloss").textContent = nWL > 0 ? fmtDec(llSum / nWL, 3) : "—";
+
+  // Score t, taille requise & seuil Bonferroni (pdf/1 §07-08)
+  const avgEdge = nWL > 0 ? edges.reduce((a, b) => a + b, 0) / nWL : null;
+  let tStat = null;
+  if (nWL >= 2) {
+    const varE = edges.reduce((s, e) => s + Math.pow(e - avgEdge, 2), 0) / (nWL - 1);
+    const stdE = Math.sqrt(varE);
+    tStat = stdE > 0 ? avgEdge / (stdE / Math.sqrt(nWL)) : 0;
+  }
+  const reqT = trials === 1 ? 2.0 : (trials < 10 ? 2.6 : (trials < 50 ? 3.2 : 3.5));
+  $("tr-tstat").textContent = tStat !== null ? fmtDec(tStat, 2) : "—";
+  $("tr-tstat").className = `kpi-val ${tStat !== null && tStat > reqT ? "text-emerald" : ""}`;
+  $("tr-bonf").textContent = `Seuil (M=${trials}) : t > ${fmtDec(reqT, 1)}`;
+  $("tr-avg-edge").textContent = avgEdge !== null ? fmtSigned(avgEdge * 100, 1, "%") : "—";
+  $("tr-avg-edge").className = `kpi-val ${avgEdge !== null && avgEdge > 0 ? "text-emerald" : ""}`;
+  const reqN = (avgEdge !== null && avgEdge > 0.005) ? Math.ceil(Math.pow((2.33 * 0.45) / avgEdge, 2)) : null;
+  $("tr-needed").textContent = reqN !== null ? `~${reqN}` : "—";
+
+  // Niveau de preuve (§17)
+  let level = 1;
+  if (profit > 0 && nWL >= 5) level = 2;
+  if (tStat !== null && tStat > Math.max(3.0, reqT)) level = 3;
+  if (avgClv !== null && avgClv > 0 && clvCount >= 10) level = 4;
+  [1, 2, 3, 4].forEach((k) => { const el = $(`ev-${k}`); if (el) el.classList.toggle("active", k <= level); });
+
+  // Calibration chart
+  drawCalibrationChart(wl);
+
+  // Favoris vs Outsiders (§06)
+  const biasBuckets = [
+    { name: "Gros outsider (> 4,00)", lo: 0, hi: 0.25 },
+    { name: "Outsider (2,20 – 4,00)", lo: 0.25, hi: 0.45 },
+    { name: "Équilibré (1,55 – 2,20)", lo: 0.45, hi: 0.65 },
+    { name: "Favori (< 1,55)", lo: 0.65, hi: 1.01 },
+  ];
+  const rowsHtml = biasBuckets.map((bk) => {
+    const grp = wl.filter((b) => { const p = 1 / b.odd; return p >= bk.lo && p < bk.hi; });
+    if (!grp.length) return `<tr><td>${bk.name}</td><td class="mono dim">0</td><td class="mono dim">—</td></tr>`;
+    const avg = grp.reduce((s, b) => s + ((b.status === "win" ? 1 : 0) - 1 / b.odd), 0) / grp.length;
+    return `<tr><td>${bk.name}</td><td class="mono">${grp.length}</td><td class="mono ${avg >= 0 ? "text-emerald" : "text-rose"}">${fmtSigned(avg * 100, 1, "%")}</td></tr>`;
+  }).join("");
+  $("bias-table").innerHTML = `<table><thead><tr><th>Tranche</th><th>Paris</th><th>Écart moy.</th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
 
   const tb = $("tracker-tbody");
   if (!bets.length) {
@@ -1176,6 +1362,8 @@ function renderTracker() {
     tb.appendChild(tr);
   });
 }
+
+if ($("tr-trials")) $("tr-trials").addEventListener("input", renderTracker);
 
 $("btn-export-bets").addEventListener("click", () => {
   const blob = new Blob([JSON.stringify(loadBets(), null, 2)], { type: "application/json" });
@@ -1255,11 +1443,16 @@ let lastByPost = 0.6;
 function renderBayes() {
   const wrap = $("by-inputs"); wrap.innerHTML = "";
   evs.forEach((e, i) => {
-    const row = document.createElement("div"); row.className = "list-row";
-    row.innerHTML = `<input type="text" value="${e.name}" style="flex:1.8;" placeholder="Info" />
-      <input type="number" step="0.01" min="0.01" max="0.99" value="${e.pt}" style="width:68px;" title="Probabilité si vrai" />
-      <input type="number" step="0.01" min="0.01" max="0.99" value="${e.pf}" style="width:68px;" title="Probabilité si faux" />
-      <button class="btn-icon" aria-label="Supprimer">×</button>`;
+    const row = document.createElement("div"); row.className = "row-card";
+    row.innerHTML = `
+      <div class="row-card-top">
+        <input type="text" value="${e.name}" placeholder="Nouvelle information" />
+        <button class="btn-icon" aria-label="Supprimer">×</button>
+      </div>
+      <div class="row-card-bottom">
+        <div class="mini-field"><span>Prob. si vrai</span><input type="number" step="0.01" min="0.01" max="0.99" value="${e.pt}" /></div>
+        <div class="mini-field"><span>Prob. si faux</span><input type="number" step="0.01" min="0.01" max="0.99" value="${e.pf}" /></div>
+      </div>`;
     const ins = row.querySelectorAll("input");
     ins[0].addEventListener("input", (ev) => { evs[i].name = ev.target.value; });
     ins[1].addEventListener("input", (ev) => { evs[i].pt = parseFloat(ev.target.value) || 0.5; updateBayes(); });

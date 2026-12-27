@@ -276,7 +276,7 @@ body {
   background: var(--emerald); box-shadow: 0 0 10px var(--emerald); margin-right: 6px;
 }
 
-.main { padding: 24px 30px 64px; max-width: 1380px; width: 100%; margin: 0 auto; }
+.main { padding: 24px 30px 64px; max-width: 1380px; width: 100%; min-width: 0; margin: 0 auto; }
 
 .topbar {
   display: flex; justify-content: space-between; align-items: flex-end; gap: 14px;
@@ -385,10 +385,12 @@ body {
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .grid-asym { display: grid; grid-template-columns: 365px 1fr; gap: 18px; align-items: start; }
+.grid-2 > *, .grid-3 > *, .grid-4 > *, .grid-asym > * { min-width: 0; }
 
 .card {
   background: var(--bg-card); border: 1px solid var(--border);
   border-radius: var(--radius); padding: 18px 20px;
+  min-width: 0; max-width: 100%;
 }
 .card-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
 .card-title { margin: 0; font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em; display: flex; align-items: center; flex-wrap: wrap; }
@@ -571,13 +573,80 @@ th {
 }
 td { padding: 9px; border-bottom: 1px solid rgba(255, 255, 255, 0.045); vertical-align: middle; }
 
-/* Dynamic rows */
-.list-row { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
-.list-row input {
-  background: var(--bg-input); border: 1px solid var(--border-strong);
-  border-radius: 8px; color: var(--text); font-family: var(--font-mono);
-  font-size: 12.5px; padding: 7px 8px; min-width: 0;
+/* Dynamic rows (Bayésien, Combiné, No-Vig) — anti-overflow mobile */
+.list-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  width: 100%;
+  min-width: 0;
 }
+.list-row input {
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  padding: 7px 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.row-card {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  margin-bottom: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+}
+.row-card-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+}
+.row-card-top input { flex: 1; min-width: 0; width: 0; }
+.row-card-bottom {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+.mini-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mini-field span { font-size: 10.5px; color: var(--text-dim); }
+.mini-field input { width: 100%; min-width: 0; }
+
+/* Barre de niveau de preuve (§17) */
+.evidence-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+.ev-step {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 9px 7px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.ev-step strong { display: block; font-size: 12px; margin-bottom: 2px; color: var(--text-muted); }
+.ev-step.active {
+  background: var(--emerald-soft);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #a7f3d0;
+}
+.ev-step.active strong { color: var(--emerald); }
 .btn-icon {
   background: transparent; border: 1px solid var(--border); color: var(--text-muted);
   border-radius: 7px; width: 30px; height: 30px; cursor: pointer; flex-shrink: 0;
@@ -638,7 +707,10 @@ pre.code-block {
   .kpi { padding: 11px 11px; }
   .kpi-val { font-size: 17px; }
 
-  .card { padding: 14px 14px; }
+  .card { padding: 14px 13px; overflow: hidden; }
+  .evidence-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .row-card input, .list-row input { font-size: 16px; }
+  pre.code-block { max-width: 100%; overflow-x: auto; font-size: 11px; }
 
   .league-pills {
     flex-wrap: nowrap;

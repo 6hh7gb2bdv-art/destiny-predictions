@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
   <!-- Barre compacte mobile (iPhone) -->
@@ -200,6 +200,14 @@
               <div class="field"><label><span class="label-wrap">Limite max / pari (%)</span></label><input type="number" id="vb-cap" min="0.5" max="25" step="0.5" value="5.0" /></div>
               <div class="field"><label><span class="label-wrap">1 unité vaut (%) <button class="help-btn" data-term="unite">?</button></span></label><input type="number" id="vb-unit" min="0.25" max="10" step="0.25" value="1.0" /></div>
             </div>
+            <div class="field-row">
+              <div class="field"><label><span class="label-wrap">Commission (%) <button class="help-btn" data-term="commission">?</button></span></label><input type="number" id="vb-comm" min="0" max="20" step="0.5" value="0.0" /></div>
+              <div class="field"><label><span class="label-wrap">Jours avant fin <button class="help-btn" data-term="rendement_annuel">?</button></span></label><input type="number" id="vb-days" min="0.1" max="730" step="1" value="1" /></div>
+            </div>
+            <div class="field-row">
+              <div class="field"><label><span class="label-wrap">Déjà misé thème (%) <button class="help-btn" data-term="plafond_theme">?</button></span></label><input type="number" id="vb-theme-used" min="0" max="100" step="0.5" value="0.0" /></div>
+              <div class="field"><label><span class="label-wrap">Plafond thème (%)</span></label><input type="number" id="vb-theme-cap" min="1" max="100" step="1" value="15.0" /></div>
+            </div>
             <div class="field">
               <label><span class="label-wrap">Cote juste à la clôture (facultatif) <button class="help-btn" data-term="clv">?</button></span></label>
               <input type="number" id="vb-close" min="1.02" step="0.01" placeholder="ex : 1.95" />
@@ -213,6 +221,12 @@
               <div class="kpi"><div class="kpi-label">Cote juste <button class="help-btn" data-term="cote_juste">?</button></div><div class="kpi-val text-violet" id="kpi-vb-fair">—</div><div class="kpi-note" id="kpi-vb-imp">Cote du site : —</div></div>
               <div class="kpi"><div class="kpi-label">Mise conseillée</div><div class="kpi-val text-emerald" id="kpi-vb-stake">—</div><div class="kpi-note" id="kpi-vb-euro">— € · — u</div></div>
               <div class="kpi"><div class="kpi-label">Kelly plein / Clôture</div><div class="kpi-val text-cyan" id="kpi-vb-fk">—</div><div class="kpi-note" id="kpi-vb-clv">Écart clôture : —</div></div>
+            </div>
+            <div class="card" style="margin-bottom:14px; padding:12px 15px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                <span class="muted" style="font-size:12.5px;">Rendement annualisé <button class="help-btn" data-term="rendement_annuel">?</button></span>
+                <strong class="mono text-emerald" id="kpi-vb-ann">—</strong>
+              </div>
             </div>
 
             <div class="card" style="margin-bottom:16px;">
@@ -432,8 +446,55 @@
         <div class="kpi-grid">
           <div class="kpi"><div class="kpi-label">Bénéfice net</div><div class="kpi-val" id="tr-profit">0,00 €</div><div class="kpi-note" id="tr-units">0,00 u · 0 réglé(s)</div></div>
           <div class="kpi"><div class="kpi-label">Rentabilité <button class="help-btn" data-term="yield">?</button></div><div class="kpi-val" id="tr-yield">—</div><div class="kpi-note" id="tr-winrate">Taux réussite : —</div></div>
-          <div class="kpi"><div class="kpi-label">Battre la clôture <button class="help-btn" data-term="clv">?</button></div><div class="kpi-val text-cyan" id="tr-clv">—</div><div class="kpi-note">Objectif : &gt; +1,5%</div></div>
-          <div class="kpi"><div class="kpi-label">Précision (Brier) <button class="help-btn" data-term="brier">?</button></div><div class="kpi-val text-violet" id="tr-brier">—</div><div class="kpi-note">Hasard (50%) = 0,250</div></div>
+          <div class="kpi"><div class="kpi-label">Battre la clôture <button class="help-btn" data-term="clv">?</button></div><div class="kpi-val text-cyan" id="tr-clv">—</div><div class="kpi-note" id="tr-clv-rate">Objectif : &gt; +1,5%</div></div>
+          <div class="kpi"><div class="kpi-label">Précision (Brier) <button class="help-btn" data-term="brier">?</button></div><div class="kpi-val text-violet" id="tr-brier">—</div><div class="kpi-note" id="tr-bss">Hasard (50%) = 0,250</div></div>
+        </div>
+
+        <!-- Audit statistique complet (pdf/1 §05-09, §17) -->
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Niveau de preuve statistique <button class="help-btn" data-term="niveaux_preuve">?</button></h3>
+              <p class="card-sub">Du plus faible au plus solide : ne monte jamais tes mises avant d'avoir une vraie preuve.</p>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="muted" style="font-size:12px;">Idées testées <button class="help-btn" data-term="bonferroni">?</button></span>
+              <input type="number" id="tr-trials" min="1" max="1000" value="1" style="width:66px; background:var(--bg-input); border:1px solid var(--border-strong); border-radius:8px; color:var(--text); padding:5px 7px; font-family:var(--font-mono);" />
+            </div>
+          </div>
+          <div class="evidence-steps" id="evidence-steps">
+            <div class="ev-step active" id="ev-1"><strong>1. Réussite</strong>Le plus faible</div>
+            <div class="ev-step" id="ev-2"><strong>2. Bénéfice</strong>Encore risqué</div>
+            <div class="ev-step" id="ev-3"><strong>3. Preuve t &gt; 3</strong>Avantage réel</div>
+            <div class="ev-step" id="ev-4"><strong>4. Clôture (CLV)</strong>Le plus solide</div>
+          </div>
+          <div class="kpi-grid" style="margin-top:12px; margin-bottom:0;">
+            <div class="kpi"><div class="kpi-label">Score t <button class="help-btn" data-term="t_stat">?</button></div><div class="kpi-val" style="font-size:17px;" id="tr-tstat">—</div><div class="kpi-note" id="tr-bonf">Seuil : t &gt; 2,0</div></div>
+            <div class="kpi"><div class="kpi-label">Paris nécessaires <button class="help-btn" data-term="sample_size">?</button></div><div class="kpi-val text-amber" style="font-size:17px;" id="tr-needed">—</div><div class="kpi-note">Pour prouver ton avantage</div></div>
+            <div class="kpi"><div class="kpi-label">Log Loss <button class="help-btn" data-term="log_loss">?</button></div><div class="kpi-val" style="font-size:17px;" id="tr-logloss">—</div><div class="kpi-note">Hasard (50%) = 0,693</div></div>
+            <div class="kpi"><div class="kpi-label">Avantage moyen</div><div class="kpi-val" style="font-size:17px;" id="tr-avg-edge">—</div><div class="kpi-note">Résultat − proba site</div></div>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:16px;">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Diagramme de calibration <button class="help-btn" data-term="calibration">?</button></h3>
+                <p class="card-sub">Si tu annonces 70%, ça doit gagner ~70% du temps (diagonale).</p>
+              </div>
+            </div>
+            <div class="chart-wrap"><canvas id="chart-cal"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Favoris vs Outsiders <button class="help-btn" data-term="longshot">?</button></h3>
+                <p class="card-sub">Mesure tes gains selon la tranche de cotes jouées.</p>
+              </div>
+            </div>
+            <div class="table-wrap" id="bias-table"></div>
+          </div>
         </div>
 
         <div class="card" style="margin-bottom:18px;">
@@ -486,7 +547,7 @@
               <h3 class="card-title">Mettre à jour selon les infos <button class="help-btn" data-term="bayesien">?</button></h3>
               <button class="btn btn-sm" id="btn-add-ev">+ Info</button>
             </div>
-            <div class="field" style="max-width:240px;"><label>Probabilité de départ (%)</label><input type="number" id="by-base" value="45" min="1" max="99" /></div>
+            <div class="field"><label>Probabilité de départ (%)</label><input type="number" id="by-base" value="45" min="1" max="99" /></div>
             <div id="by-inputs"></div>
             <div class="grid-2" style="margin-top:10px;">
               <div class="kpi"><div class="kpi-label">Chances mises à jour</div><div class="kpi-val text-emerald" id="by-post">—</div></div>
@@ -668,6 +729,6 @@
   </div>
 
   <div class="toast" id="toast"></div>
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
