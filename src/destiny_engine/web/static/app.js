@@ -358,10 +358,10 @@ function switchView(name, { pushHistory = true } = {}) {
   if (name === "deals" && !allDeals.length) scanAllLeagues();
   if (name === "live") loadLeague(currentLeague);
   if (name === "value") updateValueBet();
-  if (name === "poisson") updatePoisson();
+  if (name === "poisson") { loadStandingsForPoisson($("po-league")?.value || "soccer/fra.1"); updatePoisson(); }
   if (name === "sims") { updateGameSim(); updatePropSim(); }
   if (name === "novig") { updateNoVig(); updateParlay(); }
-  if (name === "tracker") { renderTracker(); runMC(); }
+  if (name === "tracker") { renderTracker(); runMC(); loadRealBacktestReport(); }
   if (name === "bayes") { updateBayes(); updateBeta(); }
 }
 
@@ -642,9 +642,7 @@ async function openMatchDetails(leaguePath, eventId, homeName, awayName) {
     if (btnPo) {
       btnPo.addEventListener("click", () => {
         closeMatchModal();
-        $("po-home").value = homeName;
-        $("po-away").value = awayName;
-        switchView("poisson");
+        openPoissonWithMatch(leaguePath, homeName, awayName);
       });
     }
   } catch (e) {
@@ -772,9 +770,7 @@ async function loadLeague(leaguePath) {
       const bPo = card.querySelector('[data-act="poisson"]');
       if (bPo) {
         bPo.addEventListener("click", () => {
-          $("po-home").value = hName;
-          $("po-away").value = aName;
-          switchView("poisson");
+          openPoissonWithMatch(leaguePath, hName, aName);
         });
       }
       box.appendChild(card);
@@ -1483,6 +1479,162 @@ $("by-base").addEventListener("input", updateBayes);
 $("btn-by-vb").addEventListener("click", () => sendToValueBet("Pari ajusté selon les infos", 2.0, lastByPost));
 ["bt-w", "bt-l", "bt-a", "bt-b"].forEach((id) => $(id).addEventListener("input", updateBeta));
 $("btn-copy-mcp").addEventListener("click", async () => { await navigator.clipboard.writeText($("mcp-pre").textContent); showToast("Configuration copiée !"); });
+
+/* ================= AUTO-REMPLISSAGE λ DEPUIS ESPN STANDINGS ================= */
+const standingsCache = {};
+
+async function loadStandingsForPoisson(leaguePath) {
+  const selH = $("po-sel-home"), selA = $("po-sel-away"), st = $("po-auto-status");
+  if (!selH || !selA) return null;
+  if (standingsCache[leaguePath]) {
+    populateStandingsDropdowns(standingsCache[leaguePath]);
+    return standingsCache[leaguePath];
+  }
+  st.textContent = "Chargement…";
+  try {
+    const resp = await fetch(`https://site.api.espn.com/apis/v2/sports/${leaguePath}/standings`);
+    const data = await resp.json();
+    const entries = ((data.children || [])[0]?.standings?.entries) || [];
+    const teams = [];
+    let totGF = 0, totGP = 0;
+    entries.forEach((e) => {
+      const sMap = {};
+      (e.stats || []).forEach((s) => { sMap[s.name] = parseFloat(s.value); });
+      const gp = sMap.gamesPlayed || 0;
+      const gf = sMap.pointsFor || 0;
+      const ga = sMap.pointsAgainst || 0;
+      if (gp <= 0) return;
+      totGF += gf; totGP += gp;
+      teams.push({
+        name: e.team?.shortDisplayName || e.team?.displayName || "",
+        fullName: e.team?.displayName || "",
+        gp, gf, ga,
+      });
+    });
+    const avgGF = totGP > 0 ? totGF / totGP : 1.35;
+    const parsed = { avgGF, teams };
+    standingsCache[leaguePath] = parsed;
+    populateStandingsDropdowns(parsed);
+    st.textContent = `${teams.length} équipes (moy. ${fmtDec(avgGF, 2)} buts/match)`;
+    return parsed;
+  } catch {
+    st.textContent = "Classement indisponible";
+    return null;
+  }
+}
+
+function populateStandingsDropdowns(parsed) {
+  const selH = $("po-sel-home"), selA = $("po-sel-away");
+  if (!parsed || !parsed.teams.length) return;
+  const opts = parsed.teams.map((t) => `<option value="${t.name}">${t.name}</option>`).join("");
+  const prevH = selH.value, prevA = selA.value;
+  selH.innerHTML = opts;
+  selA.innerHTML = opts;
+  if (prevH && parsed.teams.some((t) => t.name === prevH)) selH.value = prevH;
+  if (prevA && parsed.teams.some((t) => t.name === prevA)) selA.value = prevA;
+  else if (parsed.teams.length > 1) selA.selectedIndex = 1;
+}
+
+function applyAutoLambdas(parsed, homeName, awayName) {
+  if (!parsed || !parsed.teams.length) return false;
+  const findTeam = (q) => {
+    const ql = (q || "").toLowerCase();
+    return parsed.teams.find((t) => t.name.toLowerCase() === ql || t.fullName.toLowerCase().includes(ql) || ql.includes(t.name.toLowerCase()));
+  };
+  const ht = findTeam(homeName), at = findTeam(awayName);
+  if (!ht || !at) return false;
+  const avg = Math.max(0.5, parsed.avgGF);
+  const atkH = (ht.gf / ht.gp) / avg, defH = (ht.ga / ht.gp) / avg;
+  const atkA = (at.gf / at.gp) / avg, defA = (at.ga / at.gp) / avg;
+  const lh = Math.max(0.3, Math.min(4.2, avg * atkH * defA * 1.10));
+  const la = Math.max(0.3, Math.min(4.2, avg * atkA * defH * 0.90));
+  $("po-home").value = ht.name;
+  $("po-away").value = at.name;
+  $("po-sel-home").value = ht.name;
+  $("po-sel-away").value = at.name;
+  $("po-lh").value = lh.toFixed(2);
+  $("po-la").value = la.toFixed(2);
+  $("po-auto-status").textContent = `Auto ESPN : ${ht.name} (${fmtDec(lh)}) vs ${at.name} (${fmtDec(la)})`;
+  updatePoisson();
+  return true;
+}
+
+async function openPoissonWithMatch(leaguePath, homeName, awayName) {
+  $("po-home").value = homeName;
+  $("po-away").value = awayName;
+  if ($("po-league") && [...$("po-league").options].some((o) => o.value === leaguePath)) {
+    $("po-league").value = leaguePath;
+  }
+  switchView("poisson");
+  const parsed = await loadStandingsForPoisson($("po-league").value);
+  if (applyAutoLambdas(parsed, homeName, awayName)) {
+    showToast(`λ auto-remplis depuis le classement ESPN !`);
+  }
+}
+
+if ($("po-league")) $("po-league").addEventListener("change", () => loadStandingsForPoisson($("po-league").value));
+if ($("btn-po-autofill")) {
+  $("btn-po-autofill").addEventListener("click", async () => {
+    const parsed = await loadStandingsForPoisson($("po-league").value);
+    if (applyAutoLambdas(parsed, $("po-sel-home").value, $("po-sel-away").value)) {
+      showToast("λ calculés depuis les vraies stats ESPN !");
+    }
+  });
+}
+
+/* ================= BACKTEST HISTORIQUE PINNACLE & STRATEGY_TRIALS ================= */
+async function loadRealBacktestReport() {
+  const meta = $("bt-real-meta");
+  if (!meta) return;
+  try {
+    const resp = await fetch("data/backtest_report.json?v=5");
+    if (!resp.ok) throw new Error("Rapport introuvable");
+    const rep = await resp.json();
+    const hs = rep.holdout_summary;
+    const trials = rep.strategy_trials || [];
+    const latest = rep.latest_trial || {};
+
+    meta.textContent = `${latest.strategy_name || "Modèle"} · In-Sample : ${hs.n_in_sample} matchs (${hs.in_sample_range}) · Holdout : ${hs.n_holdout} matchs (${hs.holdout_range})`;
+    $("bt-real-brier").textContent = `${fmtDec(hs.brier_model, 4)} / ${fmtDec(hs.brier_pinnacle_open, 4)}`;
+    $("bt-real-bss").textContent = `BSS ouv. ${fmtSigned(hs.bss_vs_pinnacle_open, 4, "")} · clôture ${fmtSigned(hs.bss_vs_pinnacle_close, 4, "")}`;
+
+    const clvVal = hs.clv_mean_pct;
+    $("bt-real-clv").textContent = clvVal !== null ? fmtSigned(clvVal, 2, "%") : "—";
+    $("bt-real-clv").className = `kpi-val ${clvVal !== null && clvVal > 0 ? "text-emerald" : "text-rose"}`;
+    $("bt-real-clvt").textContent = `t = ${fmtDec(hs.clv_t_stat, 2)} · battu ${fmtPct(hs.clv_positive_rate, 0)}`;
+
+    $("bt-real-yield").textContent = fmtSigned(hs.yield_pct, 2, "%");
+    $("bt-real-yield").className = `kpi-val ${hs.yield_pct >= 0 ? "text-emerald" : "text-rose"}`;
+    $("bt-real-trades").textContent = `${hs.n_trades} trades · ${fmtSigned(hs.profit_units, 1, " u")}`;
+
+    $("bt-real-bonf").textContent = hs.passes_bonferroni ? "VALIDÉ" : "NON VALIDÉ";
+    $("bt-real-bonf").className = `kpi-val ${hs.passes_bonferroni ? "text-emerald" : "text-amber"}`;
+    $("bt-real-dsr").textContent = `M=${hs.total_trials_m} · DSR ${fmtPct(hs.dsr_prob, 1)}`;
+
+    const vBox = $("bt-real-verdict");
+    if (hs.passes_bonferroni && (clvVal || 0) > 0 && hs.bss_vs_pinnacle_close > 0) {
+      vBox.className = "alert alert-emerald";
+      vBox.innerHTML = `<strong>Signal statistique solide :</strong> ce modèle bat la clôture Pinnacle hors-échantillon (CLV positive, Bonferroni validé).`;
+    } else {
+      vBox.className = "alert alert-amber";
+      vBox.innerHTML = `<strong>Lecture honnête (pdf/1 §09 & §17) :</strong> la <strong>CLV est négative (${fmtSigned(clvVal, 2, "%")})</strong> face à la clôture Pinnacle. Même quand le yield est positif sur un petit échantillon, un modèle basé uniquement sur les buts historiques ne bat pas encore Pinnacle — d'où l'intérêt de l'<strong>Option B (Pinnacle sans marge vs Unibet / Betclic / Winamax)</strong>.`;
+    }
+
+    $("bt-trials-table").innerHTML = `<table><thead><tr><th>Essai</th><th>Stratégie</th><th>BSS (Pin.)</th><th>CLV%</th><th>t-CLV</th><th>Yield%</th><th>Bonf.</th></tr></thead><tbody>
+      ${trials.map((t) => `<tr>
+        <td class="mono dim">${t.trial_id}</td>
+        <td class="mono" style="font-size:11.5px;">${t.strategy_name}</td>
+        <td class="mono ${t.bss_vs_pinnacle_open > 0 ? "text-emerald" : "text-rose"}">${fmtSigned(t.bss_vs_pinnacle_open, 4, "")}</td>
+        <td class="mono ${(t.clv_mean_pct || 0) > 0 ? "text-emerald" : "text-rose"}">${fmtSigned(t.clv_mean_pct, 2, "%")}</td>
+        <td class="mono">${fmtDec(t.clv_t_stat, 2)}</td>
+        <td class="mono ${t.yield_pct >= 0 ? "text-emerald" : "text-rose"}">${fmtSigned(t.yield_pct, 1, "%")}</td>
+        <td><span class="badge ${t.passes_bonferroni ? "badge-emerald" : "badge-rose"}">${t.passes_bonferroni ? "OUI" : "NON"}</span></td>
+      </tr>`).join("")}
+    </tbody></table>`;
+  } catch (e) {
+    meta.textContent = `Backtest non chargé (${e.message})`;
+  }
+}
 
 /* ================= DÉMARRAGE ================= */
 renderGlossaryGrid();

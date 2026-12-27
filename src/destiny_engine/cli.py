@@ -121,5 +121,51 @@ def web(
     run_server(host=host, port=port)
 
 
+@app.command("backtest-football")
+def backtest_football(
+    league: str = typer.Option("F1", help="Code Football-Data (F1, E0, SP1, I1, D1)"),
+    in_sample: str = typer.Option("2223,2324,2425", help="Saisons d'entraînement séparées par virgule"),
+    holdout: str = typer.Option("2526", help="Saisons hors-échantillon (holdout)"),
+    name: str = typer.Option("poisson_dixon_coles", help="Nom de la variante (strategy_trials)"),
+    min_edge: float = typer.Option(0.03, help="Seuil d'edge minimum (ex: 0.03 = 3%)"),
+    l2_reg: float = typer.Option(0.08, help="Régularisation L2 (shrinkage)"),
+    blend: float = typer.Option(0.0, help="Mix avec Pinnacle ouverture sans marge (0..1)"),
+) -> None:
+    """Exécute un backtest football strict vs Pinnacle (ouverture & clôture) et journalise l'essai."""
+    from destiny_engine.backtest.football_data import (
+        download_football_data_csv,
+        load_football_matches_csv,
+        run_football_backtest,
+    )
+
+    in_seasons = [s.strip() for s in in_sample.split(",") if s.strip()]
+    ho_seasons = [s.strip() for s in holdout.split(",") if s.strip()]
+    matches = []
+    for s in in_seasons + ho_seasons:
+        csv_p = download_football_data_csv(s, league)
+        matches.extend(load_football_matches_csv(csv_p, s, league))
+
+    rep = run_football_backtest(
+        matches,
+        in_sample_seasons=in_seasons,
+        holdout_seasons=ho_seasons,
+        strategy_name=name,
+        min_edge=min_edge,
+        l2_reg=l2_reg,
+        blend_with_market=blend,
+    )
+    hs = rep["holdout_summary"]
+    table = Table(title=f"Backtest {league} ({name}) — Holdout {', '.join(ho_seasons)}")
+    table.add_column("Métrique", style="cyan")
+    table.add_column("Valeur", style="bold")
+    table.add_row("Matchs In-Sample / Holdout", f"{hs['n_in_sample']} / {hs['n_holdout']}")
+    table.add_row("Brier Modèle vs Pinnacle ouv.", f"{hs['brier_model']:.5f} vs {hs['brier_pinnacle_open']:.5f}")
+    table.add_row("BSS vs Pinnacle ouv. / clôture", f"{hs['bss_vs_pinnacle_open']:+.4f} / {hs['bss_vs_pinnacle_close']:+.4f}")
+    table.add_row("Trades pris / Yield", f"{hs['n_trades']} / {hs['yield_pct']:+.2f}%")
+    table.add_row("CLV moy. / t-stat", f"{hs['clv_mean_pct']}% / t={hs['clv_t_stat']}")
+    table.add_row("Essais cumulés (M) / Bonferroni", f"M={hs['total_trials_m']} / {'OUI' if hs['passes_bonferroni'] else 'NON'}")
+    console.print(table)
+
+
 if __name__ == "__main__":
     app()

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=5" />
 </head>
 <body>
   <!-- Barre compacte mobile (iPhone) -->
@@ -268,6 +268,26 @@
         <div class="grid-asym">
           <div class="card">
             <div class="card-header"><h3 class="card-title">Buts attendus par équipe</h3></div>
+            <div style="background:var(--bg-elev); border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:7px; flex-wrap:wrap;">
+                <span style="font-size:11.5px; font-weight:600; color:var(--emerald);">Remplissage auto (Classement ESPN)</span>
+                <span class="dim" style="font-size:10.5px;" id="po-auto-status">Prêt</span>
+              </div>
+              <div class="field" style="margin-bottom:7px;">
+                <select id="po-league">
+                  <option value="soccer/fra.1">Ligue 1</option>
+                  <option value="soccer/eng.1">Premier League</option>
+                  <option value="soccer/esp.1">Liga</option>
+                  <option value="soccer/ita.1">Serie A</option>
+                  <option value="soccer/ger.1">Bundesliga</option>
+                </select>
+              </div>
+              <div class="field-row" style="margin-bottom:7px;">
+                <select id="po-sel-home"><option value="">Équipe dom.</option></select>
+                <select id="po-sel-away"><option value="">Équipe ext.</option></select>
+              </div>
+              <button class="btn btn-sm btn-primary btn-block" id="btn-po-autofill">Calculer λ depuis les stats réelles</button>
+            </div>
             <div class="field-row">
               <div class="field"><label>Domicile</label><input type="text" id="po-home" value="PSG" /></div>
               <div class="field"><label>Extérieur</label><input type="text" id="po-away" value="Marseille" /></div>
@@ -495,6 +515,25 @@
             </div>
             <div class="table-wrap" id="bias-table"></div>
           </div>
+        </div>
+
+        <div class="card" style="margin-bottom:18px;">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Backtest Historique vs Pinnacle (Hors-échantillon) <button class="help-btn" data-term="brier">?</button></h3>
+              <p class="card-sub" id="bt-real-meta">Chargement des vrais résultats Football-Data.co.uk…</p>
+            </div>
+            <span class="badge badge-amber" id="bt-real-badge">Holdout réel</span>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi"><div class="kpi-label">Brier Modèle / Pinnacle</div><div class="kpi-val" style="font-size:15px;" id="bt-real-brier">—</div><div class="kpi-note" id="bt-real-bss">BSS : —</div></div>
+            <div class="kpi"><div class="kpi-label">CLV moy. vs Clôture <button class="help-btn" data-term="clv">?</button></div><div class="kpi-val" style="font-size:16px;" id="bt-real-clv">—</div><div class="kpi-note" id="bt-real-clvt">t-stat : —</div></div>
+            <div class="kpi"><div class="kpi-label">Yield / Trades</div><div class="kpi-val" style="font-size:16px;" id="bt-real-yield">—</div><div class="kpi-note" id="bt-real-trades">—</div></div>
+            <div class="kpi"><div class="kpi-label">Bonferroni (M essais) <button class="help-btn" data-term="bonferroni">?</button></div><div class="kpi-val" style="font-size:16px;" id="bt-real-bonf">—</div><div class="kpi-note" id="bt-real-dsr">DSR : —</div></div>
+          </div>
+          <div id="bt-real-verdict" class="alert alert-amber" style="margin-bottom:12px;"></div>
+          <div class="kpi-label" style="margin-bottom:6px;">Registre des variantes testées (<span class="mono">strategy_trials</span>)</div>
+          <div class="table-wrap" id="bt-trials-table"></div>
         </div>
 
         <div class="card" style="margin-bottom:18px;">
@@ -729,6 +768,6 @@
   </div>
 
   <div class="toast" id="toast"></div>
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

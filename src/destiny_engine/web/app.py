@@ -548,6 +548,26 @@ def api_sports_parlay(req: ParlayRequest) -> dict[str, Any]:
     return _sanitize_json(asdict(evaluate_parlay(req.legs_decimal_odds, req.legs_model_probs)))
 
 
+@app.get("/api/backtest/report")
+def api_backtest_report() -> dict[str, Any]:
+    import json
+
+    p = PROJECT_ROOT / "data" / "backtest_report.json"
+    if not p.exists():
+        p = PROJECT_ROOT / "docs" / "data" / "backtest_report.json"
+    if not p.exists():
+        return {"status": "empty", "message": "Aucun backtest football exécuté pour l'instant."}
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+@app.get("/api/backtest/trials")
+def api_backtest_trials() -> dict[str, Any]:
+    from destiny_engine.backtest.trials_log import TrialsLog
+
+    tlog = TrialsLog(PROJECT_ROOT / "data" / "strategy_trials.jsonl")
+    return {"total_trials_m": tlog.count(), "items": [t.model_dump(mode="json") for t in reversed(tlog.load_all())]}
+
+
 @app.get("/api/ledger")
 def api_ledger_list() -> dict[str, Any]:
     ledger = ForecastLedger(LEDGER_PATH)
