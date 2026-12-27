@@ -3,20 +3,213 @@
 const $ = (id) => document.getElementById(id);
 const STORAGE_KEY = "destiny_sports_bets_v1";
 
-/* ================= DICTIONNAIRE "?" ================= */
+/* ================= DICTIONNAIRE COMPLET POUR LES "?" (31 TERMES) ================= */
 const GLOSSARY = {
-  marge: { title: "Marge du site (Vig)", body: "Commission cachée prise par le site de paris en baissant légèrement les cotes.", example: "Ex : 1,90 / 1,90 sur un 50/50 = ~5,3% de marge." },
-  cote_decimale: { title: "Cote décimale", body: "Gain total (mise incluse) pour 1 € misé si le pari gagne.", example: "Ex : 10 € à 2,10 = 21 € récupérés (+11 € net)." },
-  cote_americaine: { title: "Cote américaine", body: "Format US (+150 / -110), converti automatiquement en décimal.", example: "Ex : +150 = 2,50 · -200 = 1,50." },
-  proba_estimee: { title: "Mes chances (%)", body: "Estimation réaliste de la fréquence de réussite sur 100 matchs identiques.", example: "Ex : 54% = 54 victoires sur 100." },
-  kelly: { title: "Mise prudente (Kelly)", body: "Adapte ta mise à ton avantage. On recommande le Quart de Kelly (0,25×).", example: "Ex : protège le capital contre les mauvaises séries." },
-  ev: { title: "Gain moyen attendu (EV)", body: "Pourcentage moyen gagné (ou perdu) sur le long terme à cette cote.", example: "Ex : +8% = +8 € en moyenne pour 100 € misés." },
-  clv: { title: "Écart clôture (CLV)", body: "Compare ta cote d'entrée à la cote juste juste avant le coup d'envoi.", example: "Ex : entré à 2,10, clôture 1,95 → +7,7% CLV." },
-  yield: { title: "Rentabilité (Yield)", body: "Bénéfice net divisé par le total misé. Vraie mesure de performance.", example: "Ex : +60 € sur 1 000 € misés = +6%." },
-  brier: { title: "Score de Brier", body: "Précision de tes probabilités (0 = parfait, 0,250 = hasard 50/50).", example: "Ex : sous 0,210 sur beaucoup de paris = solide." },
-  xg: { title: "Buts attendus (λ / xG)", body: "Nombre moyen de buts attendus pour chaque équipe sur ce match.", example: "Ex : auto-estimé depuis le classement réel ESPN." },
-  dixon_coles: { title: "Correction Dixon-Coles (ρ)", body: "Affine légèrement les scores bas (0-0, 1-0, 0-1, 1-1) en football.", example: "Ex : -0,05 correspond bien aux championnats européens." },
-  bonferroni: { title: "Correction Bonferroni (M)", body: "Plus tu testes d'idées, plus le seuil de preuve t doit être élevé.", example: "Ex : 1 idée = t > 2,0 · 100 idées = t > 3,5." },
+  marge: {
+    title: "Marge du site (Vig)",
+    body: "C'est la commission cachée prise par le site de paris sur chaque match. Pour cela, il propose des cotes légèrement plus basses que les vraies probabilités.",
+    example: "Exemple : si une pièce a 50% de chances de tomber sur Pile et Face, la vraie cote est 2,00 / 2,00. Un site qui affiche 1,90 / 1,90 garde environ 5,3% de marge."
+  },
+  mouvement: {
+    title: "Évolution de la cote",
+    body: "La flèche montre comment la cote a bougé entre son ouverture et maintenant. Une cote qui baisse signifie que beaucoup d'argent arrive dessus.",
+    example: "Exemple : « ↘ 2,40 » à côté de 2,15 veut dire que la cote a fortement baissé (signe fréquent d'une info importante ou de parieurs sérieux)."
+  },
+  cote_decimale: {
+    title: "Cote décimale (format européen)",
+    body: "C'est la cote classique utilisée en France. Elle indique combien tu récupères au total (mise comprise) pour 1 € misé si le pari gagne.",
+    example: "Exemple : 10 € misés sur une cote à 2,10 te rapportent 21,00 € au total, soit 11,00 € de bénéfice net."
+  },
+  cote_americaine: {
+    title: "Cote américaine (+150 / -110)",
+    body: "C'est le format utilisé aux États-Unis. L'application la convertit automatiquement en cote décimale française.",
+    example: "Exemple : +150 = 2,50 en décimal (tu gagnes 150 € pour 100 € misés). -200 = 1,50 (il faut miser 200 € pour gagner 100 €)."
+  },
+  proba_estimee: {
+    title: "Mes chances estimées (%)",
+    body: "C'est ton estimation réaliste du nombre de fois que ce pari passerait si on rejouait exactement le même match 100 fois.",
+    example: "Exemple : 54% veut dire que tu estimes que l'équipe gagne 54 fois sur 100 (soit un peu plus d'une fois sur deux)."
+  },
+  erreur_modele: {
+    title: "Marge d'erreur (±)",
+    body: "Personne ne connaît la probabilité exacte d'un match. Ce seuil de sécurité t'évite de parier quand l'écart est trop petit et peut n'être que du hasard.",
+    example: "Exemple : si tu règles 2%, le pari est bloqué tant que ton avantage ne dépasse pas 2 points de pourcentage."
+  },
+  capital: {
+    title: "Capital total (Bankroll)",
+    body: "C'est la somme totale que tu acceptes de réserver uniquement aux paris sportifs (argent dont tu n'as pas besoin pour vivre).",
+    example: "Exemple : avec un capital de 1 000 €, une mise de 2% représente exactement 20 €."
+  },
+  kelly: {
+    title: "Formule de mise prudente (Kelly)",
+    body: "Une formule mathématique qui adapte ta mise à la taille de ton avantage. Plus ton avantage est grand, plus elle mise — mais la version « pleine » varie trop violemment.",
+    example: "Exemple : on conseille le Quart de Kelly (0,25×). Tu obtiens une croissance solide tout en évitant les grosses pertes brutales."
+  },
+  unite: {
+    title: "Unité (u)",
+    body: "Une unité permet de suivre tes gains facilement sans parler en euros. En général, 1 unité = 1% de ton capital.",
+    example: "Exemple : si ton capital est de 1 000 €, alors 1 u = 10 €. Si tu fais +15 u dans le mois, tu as gagné +150 € (+15%)."
+  },
+  ev: {
+    title: "Gain moyen attendu (EV)",
+    body: "C'est le pourcentage moyen que tu peux espérer gagner (ou perdre) sur ce pari si tu le répétais un grand nombre de fois à cette même cote.",
+    example: "Exemple : une EV de +8% signifie qu'en moyenne, sur 100 € misés à ce type de cote, tu gagnes 8 € sur le long terme."
+  },
+  edge: {
+    title: "Avantage réel (Edge)",
+    body: "C'est la différence entre tes chances estimées et les chances impliquées par la cote du site. S'il est positif et plus grand que ta marge d'erreur, le pari est intéressant.",
+    example: "Exemple : une cote de 2,00 correspond à 50%. Si tu estimes les chances à 56%, ton avantage (Edge) est de +6%."
+  },
+  cote_juste: {
+    title: "Cote juste (sans marge)",
+    body: "C'est la cote « honnête » calculée sans commission, simplement en faisant 1 ÷ probabilité.",
+    example: "Exemple : si une équipe a 50% de chances de gagner, sa cote juste est 2,00. Si le site propose 2,15, c'est une bonne affaire !"
+  },
+  clv: {
+    title: "Écart avec la cote de clôture (CLV)",
+    body: "Compare la cote que tu as prise avec la dernière cote juste avant le coup d'envoi. C'est le meilleur signe qu'un parieur bat vraiment les sites sur la durée.",
+    example: "Exemple : tu paries à 2,10 et la cote descend à 1,95 avant le match → tu as battu la clôture de +7,7% !"
+  },
+  courbe_kelly: {
+    title: "Courbe de risque (Kelly)",
+    body: "Elle montre à quelle vitesse ton capital grandit selon la taille de ta mise. Le sommet est « Kelly plein ». Si tu mises plus du double, tu finis par perdre de l'argent même avec de bons pronostics.",
+    example: "Exemple : rester autour du point vert (Quart de Kelly) offre un excellent équilibre entre gains et tranquillité d'esprit."
+  },
+  xg: {
+    title: "Buts attendus (xG / λ)",
+    body: "Nombre moyen de buts que tu estimes qu'une équipe va marquer sur ce match, selon son attaque et la défense adverse.",
+    example: "Exemple : dans un match de Ligue 1 équilibré, les équipes tournent souvent autour de 1,45 but à domicile et 1,15 à l'extérieur."
+  },
+  dixon_coles: {
+    title: "Correction petits scores (Dixon-Coles)",
+    body: "En football, les scores faibles (0-0, 1-0, 0-1, 1-1) arrivent légèrement plus souvent que prévu par un calcul simple. Ce réglage affine ces résultats.",
+    example: "Exemple : laisser -0,05 donne des prévisions plus fidèles aux vrais matchs de championnat."
+  },
+  plus_moins: {
+    title: "Plus / Moins de 2,5 buts",
+    body: "« Plus de 2,5 buts » gagne s'il y a au moins 3 buts dans le match (ex : 2-1, 3-0). « Moins de 2,5 » gagne s'il y a 0, 1 ou 2 buts (ex : 0-0, 1-0, 1-1, 2-0).",
+    example: "Exemple : le demi-but (.5) évite tout match nul possible sur ce pari."
+  },
+  btts: {
+    title: "Les 2 équipes marquent (BTTS)",
+    body: "Ce pari gagne uniquement si les deux équipes marquent au moins 1 but chacune pendant le temps réglementaire.",
+    example: "Exemple : 1-1 ou 3-1 = Gagné. 2-0 ou 0-0 = Perdu."
+  },
+  dnb: {
+    title: "Remboursé si match nul (DNB)",
+    body: "Si ton équipe gagne, tu gagnes ton pari. S'il y a match nul, ta mise t'est simplement remboursée en intégralité.",
+    example: "Exemple : très utile pour sécuriser un pari sur une équipe légèrement favorite."
+  },
+  monte_carlo: {
+    title: "Simulation virtuelle (Monte Carlo)",
+    body: "Au lieu de deviner un seul score, l'ordinateur rejoue le match des milliers de fois avec des aléas réalistes pour voir toutes les issues possibles.",
+    example: "Exemple : si ton pari passe dans 6 200 matchs simulés sur 10 000, ta probabilité est d'environ 62%."
+  },
+  ecart_type: {
+    title: "Variation habituelle (Écart-type)",
+    body: "Mesure à quel point un score ou un joueur est régulier. Plus ce chiffre est grand, plus les résultats varient fortement d'un match à l'autre.",
+    example: "Exemple : en NFL, une équipe marque souvent avec une variation autour de 10 points ; en football, les scores varient beaucoup moins."
+  },
+  handicap: {
+    title: "Handicap (Spread)",
+    body: "Donne une avance ou un retard virtuel à une équipe avant le match. Un handicap de -2,5 signifie qu'elle doit gagner par au moins 3 points d'écart.",
+    example: "Exemple : si tu joues Lions -2,5 et qu'ils gagnent 27-24 (+3), le pari est gagné. S'ils gagnent 27-25 (+2), il est perdu."
+  },
+  pari_joueur: {
+    title: "Pari sur un joueur (Prop)",
+    body: "Pari individuel sur la performance d'un joueur précis : nombre de points, rebonds, passes, tirs cadrés, yards gagnés ou buts.",
+    example: "Exemple : « Plus de 24,5 points » gagne si le joueur marque 25 points ou plus."
+  },
+  methode_puissance: {
+    title: "Méthode Puissance (Sans marge)",
+    body: "Une façon plus précise d'enlever la commission du site que la simple division. Les sites prennent en général plus de marge sur les gros outsiders (grosses cotes).",
+    example: "Exemple : sur un 1-N-2, la méthode Puissance réduit un peu plus les chances estimées de l'outsider pour se rapprocher de la réalité."
+  },
+  combine: {
+    title: "Pari combiné",
+    body: "Plusieurs paris réunis sur un seul ticket : les cotes se multiplient, mais un seul mauvais résultat fait tout perdre. Attention : les marges des sites se multiplient aussi !",
+    example: "Exemple : combiner deux paris à 2,00 avec 5% de marge chacun fait presque doubler la commission cachée du site."
+  },
+  yield: {
+    title: "Rentabilité (Yield / ROI)",
+    body: "C'est ton bénéfice net divisé par tout l'argent que tu as misé. C'est la vraie mesure de ta performance en paris sportifs.",
+    example: "Exemple : si tu as misé 1 000 € au total et que tu as +60 € de bénéfice, ton Yield est de +6% (un très bon score)."
+  },
+  brier: {
+    title: "Précision des pronostics (Brier)",
+    body: "Note de 0 à 1 qui mesure l'honnêteté de tes pourcentages. Plus le chiffre est proche de 0, meilleur tu es. Dire toujours 50% donne un score de 0,250.",
+    example: "Exemple : si tu descends régulièrement sous 0,210 sur beaucoup de matchs, tes estimations sont très solides."
+  },
+  drawdown: {
+    title: "Pire chute (Drawdown 1/20)",
+    body: "Même un très bon parieur subit des séries de défaites. Ce chiffre indique la baisse maximale à laquelle tu dois t'attendre environ 1 fois sur 20.",
+    example: "Exemple : un Drawdown de 30% veut dire que ton capital de 1 000 € peut temporairement tomber vers 700 € avant de remonter."
+  },
+  bayesien: {
+    title: "Ajustement selon les infos (Bayésien)",
+    body: "Méthode logique pour partir d'un chiffre de base, puis faire monter ou descendre la probabilité à chaque vraie nouvelle concrète.",
+    example: "Exemple : si tu vois que le meilleur buteur est forfait, tu ajoutes cette info au lieu de deviner un nouveau pourcentage au hasard."
+  },
+  beta: {
+    title: "Correction des petites séries (Beta)",
+    body: "Évite de se laisser tromper par un petit nombre de paris. 7 victoires sur 10 peuvent juste être de la chance.",
+    example: "Exemple : l'outil ajoute 2 victoires et 2 défaites fictives pour prudence → 7/10 (70%) devient 9/14 (64,3%), plus réaliste."
+  },
+  mcp: {
+    title: "Serveur IA (MCP)",
+    body: "Un connecteur qui permet à ton assistant IA (Claude, Cursor…) d'appeler directement les vrais outils de calcul et les vraies cotes au lieu d'inventer des réponses.",
+    example: "Exemple : tu pourras lui demander « Analyse PSG-OM et calcule ma mise idéale » et il utilisera ce moteur automatiquement."
+  },
+  commission: {
+    title: "Commission du site (%)",
+    body: "Frais prélevés sur le gain ou le contrat (0% sur un bookmaker classique comme Unibet, mais 2% à 5% sur une bourse de paris ou un marché de prédiction).",
+    example: "Exemple : si tu paies 2% de commission, ton avantage réel baisse d'autant."
+  },
+  rendement_annuel: {
+    title: "Rendement annualisé",
+    body: "Ton argent bloqué pendant 6 mois rapporte moins vite que le même gain en 1 jour. Cet indicateur permet de comparer un pari court terme et un pari long terme.",
+    example: "Exemple : gagner +3% en 30 jours équivaut à ~46%/an, mais +3% en 300 jours n'est que ~3,9%/an !"
+  },
+  plafond_theme: {
+    title: "Plafond par match / thème",
+    body: "5 paris sur le même match (ex : PSG gagne + Mbappé marque + Over 2,5) ne sont pas indépendants : c'est presque le même pari ! Ce plafond évite de tout perdre d'un coup.",
+    example: "Exemple : si tu as déjà misé 10% sur un événement et que le plafond est à 15%, il ne reste que 5% autorisés."
+  },
+  niveaux_preuve: {
+    title: "Les 4 niveaux de preuve",
+    body: "Un bon taux de réussite ne prouve rien si tu joues des cotes à 1,05. Monte en mise seulement quand tu franchis les niveaux : Réussite < Bénéfice < Avantage prouvé (t > 3) < Battre la clôture (CLV).",
+    example: "Exemple : 19 victoires sur 20 à cote 1,05 donnent 95% de réussite mais 0 € de bénéfice !"
+  },
+  bonferroni: {
+    title: "Correction des idées testées (Bonferroni)",
+    body: "Si tu testes 100 stratégies au hasard, une finira par paraître géniale juste par chance. Plus tu testes d'idées, plus le seuil de preuve doit être élevé.",
+    example: "Exemple : 1 idée testée demande t > 2,0. 100 idées testées demandent t > 3,5 !"
+  },
+  t_stat: {
+    title: "Score t (Test du hasard)",
+    body: "Mesure si tes résultats s'expliquent par la chance ou par un vrai talent. Au-dessus de 2,0, ça commence à devenir sérieux ; au-dessus de 3,0, c'est très solide.",
+    example: "Exemple : un score t de 0,5 sur 20 paris veut dire que c'est très probablement du hasard."
+  },
+  sample_size: {
+    title: "Nombre de paris nécessaires",
+    body: "Plus ton avantage par pari est petit, plus il faut de paris pour prouver que tu n'as pas juste eu de la chance.",
+    example: "Exemple : avec 10% d'avantage, ~110 paris suffisent. Avec 2% d'avantage, il en faut près de 2 750 !"
+  },
+  log_loss: {
+    title: "Log Loss (Pénalité des grosses erreurs)",
+    body: "Comme le score de Brier, mais punit très durement quand tu es sûr à 99% et que tu te trompes. Plus c'est bas, mieux c'est.",
+    example: "Exemple : dire toujours 50% donne 0,693."
+  },
+  calibration: {
+    title: "Diagramme de calibration",
+    body: "Compare ce que tu as annoncé avec ce qui est vraiment arrivé. Si tes points suivent la diagonale, tes pourcentages sont honnêtes.",
+    example: "Exemple : si à chaque fois que tu dis 80% le pari ne gagne que 60% du temps, tu es trop confiant."
+  },
+  longshot: {
+    title: "Biais Favoris vs Outsiders",
+    body: "Historiquement, les très grosses cotes (outsiders) sont souvent surévaluées par le public et les favoris légèrement sous-évalués. Vérifie ici tes propres tranches de cotes.",
+    example: "Exemple : une valeur négative sur les grosses cotes indique qu'elles te coûtent de l'argent sur la durée."
+  }
 };
 
 /* ================= UTILITAIRES ================= */
@@ -181,13 +374,22 @@ function updateScanCostPreview() {
   const btn = $("btn-run-odds-scan");
   if (!btn) return;
   const cost = selectedOddsLeagues.size * getSelectedMarkets().length;
+  const incFoot = Boolean($("chk-include-foot")?.checked);
+  const today = new Date().toISOString().slice(0, 10);
+  const footAlready = window.DestinyApi.state.matchContext.fixtures_date === today;
+  const footTag = $("foot-opt-tag");
+  if (footTag) {
+    footTag.textContent = footAlready ? "En cache (0 req)" : "+1 req";
+    footTag.className = `chk-tag ${footAlready ? "ok" : ""}`;
+  }
+  const footExtra = incFoot && !footAlready ? " + 1 Foot" : "";
   const cd = window.DestinyApi.checkCooldown();
   if (cd > 0) {
     btn.disabled = true;
     btn.textContent = `Pause anti-double-clic (${cd}s)…`;
   } else {
-    btn.disabled = cost === 0;
-    btn.textContent = `Scanner les cotes (${cost} crédit${cost > 1 ? "s" : ""})`;
+    btn.disabled = cost === 0 && !(incFoot && !footAlready);
+    btn.textContent = `Scanner les cotes (${cost} crédit${cost > 1 ? "s" : ""}${footExtra})`;
   }
 }
 
@@ -257,7 +459,9 @@ function startCooldownUI() {
   }, 1000);
 }
 
-["mkt-totals", "mkt-spreads"].forEach((id) => $(id).addEventListener("change", updateScanCostPreview));
+["mkt-totals", "mkt-spreads", "chk-include-foot"].forEach((id) => {
+  if ($(id)) $(id).addEventListener("change", updateScanCostPreview);
+});
 
 $("btn-prefilter-events").addEventListener("click", async () => {
   $("scan-status-msg").textContent = "Pré-filtre gratuit en cours (0 crédit)…";
@@ -273,16 +477,37 @@ $("btn-run-odds-scan").addEventListener("click", async () => {
   const leagues = [...selectedOddsLeagues];
   const markets = getSelectedMarkets();
   const cost = leagues.length * markets.length;
-  if (!leagues.length) { $("scanner-panel").open = true; showToast("Sélectionne au moins une ligue."); return; }
-  if (!confirm(`Scanner ${leagues.length} ligue(s) (${markets.join(", ")}) ?\nCoût exact : ${cost} crédit(s).`)) return;
+  const incFoot = Boolean($("chk-include-foot")?.checked);
+  const today = new Date().toISOString().slice(0, 10);
+  const needFoot = incFoot && window.DestinyApi.state.matchContext.fixtures_date !== today;
+
+  if (!leagues.length && !needFoot) {
+    $("scanner-panel").open = true;
+    showToast("Sélectionne au moins une ligue ou API-Football.");
+    return;
+  }
+
+  const parts = [];
+  if (leagues.length) parts.push(`${cost} crédit(s) Odds API (${leagues.length} ligue(s) × ${markets.join(", ")})`);
+  if (needFoot) parts.push(`1 req API-Football (calendrier du ${today})`);
+  if (!confirm(`Confirmer le scan manuel ?\nCoût exact : ${parts.join(" + ")}.`)) return;
+
   $("scan-status-msg").textContent = "Scan en cours…";
+  const msgs = [];
   try {
-    const res = await window.DestinyApi.scanSelectedLeagues(leagues, markets);
+    if (needFoot) {
+      const fRes = await window.DestinyApi.syncDailyFixtures(today);
+      msgs.push(`Foot : ${fRes.matchedLeagues} matchs`);
+    }
+    if (leagues.length) {
+      const res = await window.DestinyApi.scanSelectedLeagues(leagues, markets);
+      msgs.push(`Odds : ${res.successCount} ligue(s), ${res.totalValueBets} opportunités`);
+    }
     renderLeagueCheckboxes();
     renderOppsFeed();
     startCooldownUI();
-    $("scan-status-msg").textContent = `OK : ${res.successCount} ligue(s), ${res.totalValueBets} opportunités.`;
-    showToast(`${res.totalValueBets} cotes analysées !`);
+    $("scan-status-msg").textContent = `OK — ${msgs.join(" · ")}`;
+    showToast(msgs.join(" · "));
   } catch (e) {
     startCooldownUI();
     $("scan-status-msg").textContent = `Erreur (cache conservé) : ${e.message}`;

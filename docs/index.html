@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <link rel="stylesheet" href="styles.css?v=9" />
 </head>
 <body>
   <!-- Barre compacte iPhone -->
@@ -94,6 +94,14 @@
               <label style="display:inline-flex; align-items:center; gap:5px; min-height:44px;"><input type="checkbox" id="mkt-totals" style="width:18px;height:18px;accent-color:var(--emerald);" /> totals (+1×)</label>
               <label style="display:inline-flex; align-items:center; gap:5px; min-height:44px;"><input type="checkbox" id="mkt-spreads" style="width:18px;height:18px;accent-color:var(--emerald);" /> spreads (+1×)</label>
             </div>
+
+            <label class="chk-pill" style="margin-bottom:10px;">
+              <span class="chk-pill-left">
+                <input type="checkbox" id="chk-include-foot" />
+                <span>Inclure calendrier <strong>API-Football</strong></span>
+              </span>
+              <span class="chk-tag ok" id="foot-opt-tag">+1 req</span>
+            </label>
 
             <div class="grid-2" style="gap:8px; margin-bottom:8px;">
               <button class="btn btn-sm" id="btn-prefilter-events">Pré-filtre 72h (0 crédit)</button>
@@ -385,11 +393,110 @@
           </div>
         </details>
 
-        <!-- Dictionnaire & MCP -->
-        <details class="accordion">
-          <summary>Guide rapide & Dictionnaire des termes</summary>
+        <!-- Guide d'utilisation COMPLET & Dictionnaire -->
+        <details class="accordion" open>
+          <summary>Guide d'utilisation — Simple & clair</summary>
           <div class="accordion-body">
-            <div class="alert alert-amber"><strong>Règle d'or :</strong> Parie uniquement quand la cote du site bat la cote juste sans marge de Pinnacle — jamais sur un simple ressenti.</div>
+            <p class="muted" style="margin-top:0;">Comprends chaque outil en 30 secondes, même si tu débutes complètement dans les paris sportifs.</p>
+            <div class="alert alert-amber">
+              <strong>La règle d'or :</strong> Ne parie pas « parce qu'une équipe est forte ». Parie uniquement quand la <strong>cote proposée par le site est plus haute que la vraie cote juste</strong> du match. Appuie sur n'importe quel petit <strong>« ? »</strong> dans l'application pour voir une définition simple.
+            </div>
+
+            <details class="accordion" open>
+              <summary>1. Matchs & Cotes en direct — Par où commencer ?</summary>
+              <div class="accordion-body">
+                <p>Cet écran affiche les vrais matchs du jour (Ligue 1, Premier League, Ligue des Champions, NBA, NFL…) avec les cotes du moment et l'évolution depuis l'ouverture.</p>
+                <ol style="padding-left:18px; margin:0;">
+                  <li>Choisis ton championnat en haut (fais glisser les boutons sur iPhone).</li>
+                  <li>Regarde la <strong>Marge du site</strong> : plus elle est basse (en vert, &lt; 5%), moins le site prend de commission.</li>
+                  <li>Regarde les flèches sous une cote : si elle baisse (ex : ↘ 2.40 → 2.15), beaucoup de parieurs sérieux misent dessus.</li>
+                  <li><strong>Appuie directement sur une cote</strong> pour l'envoyer dans « Pari Rentable & Mise ».</li>
+                </ol>
+              </div>
+            </details>
+
+            <details class="accordion">
+              <summary>2. Pari Rentable & Mise — Combien dois-je miser ?</summary>
+              <div class="accordion-body">
+                <p>C'est le cœur de l'application : il évite de perdre de l'argent sur des cotes trop basses ou de miser trop gros d'un seul coup.</p>
+                <ol style="padding-left:18px; margin:0 0 10px;">
+                  <li>Entre la <strong>cote du site</strong> (ex : 2.10).</li>
+                  <li>Règle <strong>« Mes chances estimées »</strong> (ex : si tu penses que l'équipe gagne 54 fois sur 100, mets 54%).</li>
+                  <li>L'application t'indique aussitôt si le pari est <strong>RENTABLE</strong> (en vert) ou <strong>À ÉVITER</strong> (en rouge).</li>
+                  <li>Elle calcule ta <strong>mise idéale en € et en unités</strong> grâce à une méthode prudente (<strong>Quart de Kelly</strong>).</li>
+                </ol>
+                <div class="alert alert-emerald" style="margin:0;"><strong>Astuce débutant :</strong> Laisse toujours la prudence sur <strong>0,25× (Quart)</strong>. Tu gardes la croissance sans risquer de vider ton capital sur une mauvaise série.</div>
+              </div>
+            </details>
+
+            <details class="accordion">
+              <summary>3. Modèle Football (1 - N - 2) — Estimer un match de foot</summary>
+              <div class="accordion-body">
+                <p>Tu n'as pas besoin d'être mathématicien : estime juste combien de buts chaque équipe marque en moyenne sur ce match (ses <strong>buts attendus / xG</strong>).</p>
+                <ol style="padding-left:18px; margin:0;">
+                  <li>Par exemple : PSG à domicile = <strong>1,95</strong> but attendu, adversaire = <strong>1,10</strong>.</li>
+                  <li>Le tableau affiche automatiquement les chances de <strong>1 (domicile)</strong>, <strong>N (nul)</strong>, <strong>2 (extérieur)</strong>, <strong>Plus/Moins de 2,5 buts</strong>, <strong>Les deux équipes marquent</strong> et les <strong>scores exacts</strong>.</li>
+                  <li>Appuie sur n'importe quelle case pour tester la cote réelle du site dans « Pari Rentable & Mise ».</li>
+                </ol>
+              </div>
+            </details>
+
+            <details class="accordion">
+              <summary>4. Simulateur & Paris Joueurs — Sports US & lignes joueurs</summary>
+              <div class="accordion-body">
+                <p>Idéal pour le basket (NBA), le foot US (NFL) ou les paris individuels (points, passes, yards d'un joueur).</p>
+                <ul style="padding-left:18px; margin:0;">
+                  <li><strong>Simulation d'un match :</strong> entre les scores moyens attendus et la ligne de handicap (ex : -2,5 points). L'outil simule le match plusieurs milliers de fois pour montrer les barres vertes (gagnantes) et violettes (perdantes).</li>
+                  <li><strong>Pari sur un joueur :</strong> compare le seuil proposé par le site (ex : 22,5 points) à la moyenne que tu attends pour ce joueur.</li>
+                </ul>
+              </div>
+            </details>
+
+            <details class="accordion">
+              <summary>5. Vraies Cotes & Combiné — Repérer les pièges</summary>
+              <div class="accordion-body">
+                <ul style="padding-left:18px; margin:0;">
+                  <li><strong>Retirer la marge :</strong> les sites de paris baissent toujours un peu les cotes pour garder une commission (ex : 5% à 8%). Cet outil te redonne les <strong>vraies probabilités réelles</strong> cachées derrière les cotes.</li>
+                  <li><strong>Vérificateur de combiné :</strong> quand tu empiles plusieurs matchs, les commissions du site se multiplient entre elles. Vérifie ici si la cote finale reste vraiment avantageuse !</li>
+                </ul>
+              </div>
+            </details>
+
+            <details class="accordion">
+              <summary>6. Journal & Risque — Savoir si tu progresses vraiment</summary>
+              <div class="accordion-body">
+                <p>Gagner 2 paris d'affilée ne prouve rien : c'est souvent de la chance. Le journal enregistre tous tes paris sur ton téléphone ou ordinateur pour suivre la vérité sur la durée.</p>
+                <ul style="padding-left:18px; margin:0;">
+                  <li>Clique sur <strong>Gagné</strong>, <strong>Perdu</strong> ou <strong>Remb.</strong> après chaque match.</li>
+                  <li>Surveille surtout ta <strong>Rentabilité</strong> (Yield) et si tu arrives à <strong>battre la cote de clôture</strong> (CLV).</li>
+                  <li>Utilise la <strong>Simulation des mauvaises séries</strong> pour accepter à l'avance qu'une baisse temporaire de 20% à 30% est normale même en jouant bien.</li>
+                </ul>
+              </div>
+            </details>
+
+            <details class="accordion">
+              <summary>7. Ajustement & Connexion IA</summary>
+              <div class="accordion-body">
+                <ul style="padding-left:18px; margin:0;">
+                  <li><strong>Mettre à jour selon les infos :</strong> pars de ton estimation habituelle avant l'actualité, puis ajoute chaque fait concret (blessure, forme, cote qui baisse) pour obtenir une probabilité ajustée sans émotion.</li>
+                  <li><strong>Corriger les petites séries :</strong> si un pronostiqueur gagne 7 paris sur 10, ce n'est probablement pas un génie à 70%. L'outil ramène ce score vers une valeur réaliste (64,3%).</li>
+                  <li><strong>Connexion IA :</strong> sur ordinateur, tu peux relier le moteur Python à Claude ou Cursor pour poser tes questions en langage naturel.</li>
+                </ul>
+              </div>
+            </details>
+
+            <details class="accordion">
+              <summary>Pourquoi n'y a-t-il pas toutes les options et cotes joueurs d'Unibet ?</summary>
+              <div class="accordion-body">
+                <p>C'est une limite technique honnête : l'application utilise des <strong>données publiques gratuites (ESPN / DraftKings)</strong> qui fournissent les matchs, les scores, la forme, les joueurs clés et les cotes principales (1-N-2, Plus/Moins, Handicap).</p>
+                <ul style="padding-left:18px; margin:0;">
+                  <li><strong>Unibet, Winamax et Betclic</strong> ne proposent pas d'API publique ouverte et bloquent la lecture automatique de leurs cotes détaillées (buteurs, cartons, corners, MyMatch, double chance).</li>
+                  <li><strong>Comment faire aujourd'hui :</strong> appuie sur « Infos » sur un match pour voir les stats réelles gratuites, ou active <strong>API-Football</strong> pour les blessures/compos, puis saisis la cote Unibet dans <strong>« Outils → Value Bet & Kelly »</strong> pour vérifier si elle est rentable.</li>
+                </ul>
+              </div>
+            </details>
+
+            <h4 style="margin:14px 0 8px;">Petit dictionnaire des termes utilisés</h4>
             <div class="glossary-grid" id="glossary-grid"></div>
           </div>
         </details>
@@ -477,7 +584,7 @@
   </div>
 
   <div class="toast" id="toast"></div>
-  <script src="api_client.js?v=8"></script>
-  <script src="app.js?v=8"></script>
+  <script src="api_client.js?v=9"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>
