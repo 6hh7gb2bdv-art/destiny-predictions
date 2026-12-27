@@ -249,7 +249,7 @@ $("help-modal-backdrop").addEventListener("click", (e) => {
   if (e.target === $("help-modal-backdrop")) closeHelp();
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { closeHelp(); closeDrawer(); }
+  if (e.key === "Escape") { closeHelp(); closeDrawer(); closeMatchModal(); }
 });
 document.addEventListener("click", (e) => {
   const btn = e.target.closest(".help-btn");
@@ -268,9 +268,36 @@ function renderGlossaryGrid() {
     .join("");
 }
 
-/* ================= NAVIGATION ================= */
-function switchView(name) {
+/* ================= NAVIGATION AVEC HISTORIQUE & BOUTON RETOUR ================= */
+const viewHistory = [];
+let activeView = "deals";
+
+function updateMobileHeaderButtons() {
+  const backBtn = $("btn-mobile-back");
+  const menuBtn = $("btn-menu-open");
+  const mark = $("mobile-brand-mark");
+  const showBack = viewHistory.length > 0;
+  backBtn.classList.toggle("visible", showBack);
+  menuBtn.style.display = showBack ? "none" : "grid";
+  mark.style.display = showBack ? "none" : "grid";
+}
+
+function goBack() {
+  if (!viewHistory.length) return;
+  const prev = viewHistory.pop();
+  switchView(prev, { pushHistory: false });
+}
+
+$("btn-mobile-back").addEventListener("click", goBack);
+
+function switchView(name, { pushHistory = true } = {}) {
   closeDrawer();
+  if (pushHistory && name !== activeView) {
+    viewHistory.push(activeView);
+  }
+  activeView = name;
+  updateMobileHeaderButtons();
+
   document.querySelectorAll(".nav-btn").forEach((b) => {
     const isAct = b.dataset.view === name;
     b.classList.toggle("active", isAct);
@@ -278,6 +305,7 @@ function switchView(name) {
   });
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${name}`));
   window.scrollTo({ top: 0, behavior: "smooth" });
+  if (name === "deals" && !allDeals.length) scanAllLeagues();
   if (name === "live") loadLeague(currentLeague);
   if (name === "value") updateValueBet();
   if (name === "poisson") updatePoisson();
@@ -287,7 +315,292 @@ function switchView(name) {
   if (name === "bayes") { updateBayes(); updateBeta(); }
 }
 
-document.querySelectorAll(".nav-btn").forEach((btn) => btn.addEventListener("click", () => switchView(btn.dataset.view)));
+document.querySelectorAll(".nav-btn").forEach((btn) => btn.addEventListener("click", () => {
+  // Clic depuis le menu latéral = reset de l'historique (navigation principale)
+  viewHistory.length = 0;
+  switchView(btn.dataset.view, { pushHistory: false });
+}));
+
+/* ================= 0. MEILLEURES OCCASIONS DU JOUR ================= */
+const SCAN_LEAGUES = [
+  { path: "soccer/fra.1", label: "Ligue 1", sport: "soccer" },
+  { path: "soccer/eng.1", label: "Premier League", sport: "soccer" },
+  { path: "soccer/uefa.champions", label: "Ligue des Champions", sport: "soccer" },
+  { path: "soccer/esp.1", label: "Liga", sport: "soccer" },
+  { path: "soccer/ita.1", label: "Serie A", sport: "soccer" },
+  { path: "soccer/ger.1", label: "Bundesliga", sport: "soccer" },
+  { path: "football/nfl", label: "NFL", sport: "us" },
+  { path: "basketball/nba", label: "NBA", sport: "us" },
+  { path: "hockey/nhl", label: "NHL", sport: "us" },
+];
+
+let allDeals = [];
+let dealsFilter = "all";
+
+async function scanAllLeagues() {
+  $("deals-status").textContent = "Analyse des 9 championnats en cours…";
+  $("deals-container").innerHTML = "";
+  const results = await Promise.allSettled(
+    SCAN_LEAGUES.map((lg) =>
+      fetch(`https://site.api.espn.com/apis/site/v2/sports/${lg.path}/scoreboard`)
+        .then((r) => r.json())
+        .then((data) => ({ lg, events: data.events || [] }))
+    )
+  );
+
+  let totalMatches = 0;
+  let bestDropPct = 0;
+  let bestVig = 999;
+  const deals = [];
+
+  results.forEach((res) => {
+    if (res.status !== "fulfilled") return;
+    const { lg, events } = res.value;
+    totalMatches += events.length;
+
+    events.forEach((ev) => {
+      const comp = (ev.competitions || [])[0] || {};
+      const competitors = comp.competitors || [];
+      const home = competitors.find((c) => c.homeAway === "home") || competitors[0];
+      const away = competitors.find((c) => c.homeAway === "away") || competitors[1];
+      if (!home || !away) return;
+
+      const rawStatus = String(ev.status?.type?.description || ev.status?.type?.shortDetail || "");
+      const statusFr = translateStatus(rawStatus);
+      // Ignorer les matchs déjà terminés dans les meilleures occasions du jour
+      if (statusFr === "Terminé") return;
+
+      const o = (comp.odds || [])[0];
+      if (!o) return;
+
+      const hName = home.team?.shortDisplayName || home.team?.displayName || "Domicile";
+      const aName = away.team?.shortDisplayName || away.team?.displayName || "Extérieur";
+      const dateStr = ev.date ? new Date(ev.date).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+
+      const ml = o.moneyline || {};
+      const hClose = amToDec(ml.home?.close?.odds);
+      const hOpen = amToDec(ml.home?.open?.odds);
+      const aClose = amToDec(ml.away?.close?.odds);
+      const aOpen = amToDec(ml.away?.open?.odds);
+      const dClose = amToDec(o.drawOdds?.moneyLine);
+
+      const mls = [hClose, dClose, aClose].filter((x) => x && x > 1);
+      if (mls.length < 2) return;
+      const vig = (mls.reduce((s, x) => s + 1 / x, 0) - 1) * 100;
+      if (vig < bestVig) bestVig = vig;
+      const fairProbs = removeVigProportional(mls);
+
+      const candidates = [];
+      let fi = 0;
+      if (hClose) candidates.push({ side: `Victoire ${hName} (1)`, odd: hClose, open: hOpen, fairP: fairProbs[fi++] });
+      if (dClose) candidates.push({ side: "Match nul (N)", odd: dClose, open: null, fairP: fairProbs[fi++] });
+      if (aClose) candidates.push({ side: `Victoire ${aName} (2)`, odd: aClose, open: aOpen, fairP: fairProbs[fi++] });
+
+      candidates.forEach((c) => {
+        // Calcul de la baisse en probabilité implicite (ex: 2.40 -> 2.10 = +6.0 pts de confiance)
+        const openImp = c.open && c.open > 1 ? 1 / c.open : null;
+        const closeImp = 1 / c.odd;
+        const dropPct = openImp !== null ? ((closeImp - openImp) * 100) : 0; // > 0 = cote a baissé (argent malin)
+        const oddDiff = c.open ? c.odd - c.open : 0;
+        if (dropPct > bestDropPct) bestDropPct = dropPct;
+
+        // Score de pertinence sur 100 (mouvement + faible marge)
+        let score = 45;
+        if (dropPct > 0) score += Math.min(35, dropPct * 6.5);
+        if (vig < 5) score += 20;
+        else if (vig < 7) score += 10;
+        score = Math.min(98, Math.round(score));
+
+        const isStrongDrop = dropPct >= 1.5;
+        const isLowVig = vig < 6.0;
+        if (!isStrongDrop && !isLowVig) return;
+
+        let reason = "";
+        let tag = "Marge basse";
+        let tagCls = "badge-cyan";
+        if (isStrongDrop && isLowVig) {
+          reason = `Forte baisse de cote (${fmtDec(c.open)} → ${fmtDec(c.odd)}, +${fmtDec(dropPct, 1)} pts de confiance) sur un marché à faible marge (${fmtDec(vig, 1)}%).`;
+          tag = "Signal fort";
+          tagCls = "badge-emerald";
+        } else if (isStrongDrop) {
+          reason = `La cote a nettement baissé depuis l'ouverture (${fmtDec(c.open)} → ${fmtDec(c.odd)}, +${fmtDec(dropPct, 1)} pts). Le marché fait de plus en plus confiance à ce choix.`;
+          tag = "Cote en baisse";
+          tagCls = "badge-violet";
+        } else {
+          reason = `Marge du site réduite (${fmtDec(vig, 1)}%) : cote proche de la vraie probabilité (${fmtPct(c.fairP, 1)}).`;
+        }
+
+        deals.push({
+          eventId: ev.id,
+          leaguePath: lg.path,
+          leagueLabel: lg.label,
+          sport: lg.sport,
+          dateStr,
+          statusFr,
+          matchLabel: `${hName} vs ${aName}`,
+          homeTeam: hName,
+          awayTeam: aName,
+          pick: c.side,
+          odd: c.odd,
+          openOdd: c.open,
+          oddDiff,
+          dropPct,
+          fairP: c.fairP,
+          fairOdd: 1 / c.fairP,
+          vig,
+          score,
+          tag,
+          tagCls,
+          reason,
+          isStrongDrop,
+          isLowVig,
+        });
+      });
+    });
+  });
+
+  deals.sort((a, b) => b.score - a.score || b.dropPct - a.dropPct || a.vig - b.vig);
+  allDeals = deals;
+
+  $("deals-total-matches").textContent = String(totalMatches);
+  $("deals-total-picks").textContent = String(deals.length);
+  $("deals-best-drop").textContent = bestDropPct > 0 ? `+${fmtDec(bestDropPct, 1)} pts` : "Stable";
+  $("deals-best-vig").textContent = bestVig < 999 ? `${fmtDec(bestVig, 1)}%` : "—";
+
+  renderDeals();
+}
+
+function renderDeals() {
+  const box = $("deals-container");
+  const filtered = allDeals.filter((d) => {
+    if (dealsFilter === "drop") return d.isStrongDrop;
+    if (dealsFilter === "lowvig") return d.isLowVig;
+    if (dealsFilter === "soccer") return d.sport === "soccer";
+    return true;
+  });
+
+  $("deals-status").textContent = filtered.length
+    ? `${filtered.length} occasion(s) affichée(s) · classées par précision du signal`
+    : "Aucune occasion ne correspond à ce filtre pour le moment.";
+
+  box.innerHTML = "";
+  if (!filtered.length) {
+    box.innerHTML = `<div class="card muted">Essaie le filtre « Toutes les occasions » ou clique sur « Matchs & Cotes en direct » pour consulter tous les matchs.</div>`;
+    return;
+  }
+
+  filtered.slice(0, 18).forEach((d) => {
+    const card = document.createElement("div");
+    card.className = "deal-card";
+    const movTxt = d.openOdd ? `${fmtDec(d.openOdd)} → ${fmtDec(d.odd)}` : "Stable";
+    card.innerHTML = `
+      <div class="deal-head">
+        <span class="dim" style="font-size:11.5px;">${d.leagueLabel} · ${d.dateStr}</span>
+        <span class="badge ${d.tagCls}">${d.tag} · ${d.score}/100</span>
+      </div>
+      <div>
+        <div class="deal-pick">${d.pick}</div>
+        <div class="deal-match">${d.matchLabel} · ${d.statusFr}</div>
+      </div>
+      <div class="deal-stats">
+        <div class="deal-stat"><span>Cote actuelle</span><strong class="text-emerald">${fmtDec(d.odd)}</strong></div>
+        <div class="deal-stat"><span>Cote juste</span><strong class="text-violet">${fmtDec(d.fairOdd)}</strong></div>
+        <div class="deal-stat"><span>Mouvement</span><strong class="muted" style="font-size:12px;">${movTxt}</strong></div>
+      </div>
+      <div class="deal-reason">${d.reason}</div>
+      <div class="deal-actions">
+        <button class="btn btn-primary btn-sm" style="flex:1;" data-act="analyze">Analyser ce pari →</button>
+        <button class="btn btn-sm" data-act="details">Infos & Joueurs</button>
+      </div>
+    `;
+    card.querySelector('[data-act="analyze"]').addEventListener("click", () => {
+      sendToValueBet(`${d.matchLabel} — ${d.pick}`, d.odd, d.fairP);
+    });
+    card.querySelector('[data-act="details"]').addEventListener("click", () => {
+      openMatchDetails(d.leaguePath, d.eventId, d.homeTeam, d.awayTeam);
+    });
+    box.appendChild(card);
+  });
+}
+
+document.querySelectorAll("#deals-filters .pill").forEach((p) => {
+  p.addEventListener("click", () => {
+    dealsFilter = p.dataset.filter;
+    document.querySelectorAll("#deals-filters .pill").forEach((x) => x.classList.toggle("active", x === p));
+    renderDeals();
+  });
+});
+$("btn-scan-deals").addEventListener("click", scanAllLeagues);
+
+/* ================= FICHE DÉTAILS & JOUEURS DU MATCH (ESPN SUMMARY) ================= */
+function closeMatchModal() { $("match-modal-backdrop").classList.remove("open"); }
+$("match-modal-close").addEventListener("click", closeMatchModal);
+$("match-modal-backdrop").addEventListener("click", (e) => { if (e.target === $("match-modal-backdrop")) closeMatchModal(); });
+
+async function openMatchDetails(leaguePath, eventId, homeName, awayName) {
+  $("match-modal-title").textContent = `${homeName} vs ${awayName}`;
+  $("match-modal-content").innerHTML = `<div class="muted">Chargement des stats, forme et joueurs clés…</div>`;
+  $("match-modal-backdrop").classList.add("open");
+  try {
+    const resp = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${leaguePath}/summary?event=${eventId}`);
+    const data = await resp.json();
+    let html = "";
+
+    // Forme récente (5 derniers matchs)
+    const lastFive = data.lastFiveGames || [];
+    if (lastFive.length) {
+      html += `<div style="margin-bottom:14px;"><strong style="color:#fff; font-size:13px;">Forme récente (5 derniers matchs)</strong>`;
+      lastFive.forEach((teamBlock) => {
+        const tName = teamBlock.team?.shortDisplayName || teamBlock.team?.displayName || "Équipe";
+        const badges = (teamBlock.events || []).slice(0, 5).map((g) => {
+          const res = (g.gameResult || "").toUpperCase();
+          const cls = res === "W" ? "form-W" : res === "D" ? "form-D" : "form-L";
+          const lbl = res === "W" ? "V" : res === "D" ? "N" : "D";
+          return `<span class="form-dot ${cls}">${lbl}</span>`;
+        }).join("");
+        html += `<div class="form-row"><span>${tName}</span><div class="form-badges">${badges || "—"}</div></div>`;
+      });
+      html += `</div>`;
+    }
+
+    // Joueurs leaders
+    const leaders = data.leaders || [];
+    let leaderItems = "";
+    leaders.slice(0, 2).forEach((teamL) => {
+      const tName = teamL.team?.shortDisplayName || teamL.team?.displayName || "";
+      (teamL.leaders || []).slice(0, 3).forEach((cat) => {
+        const top = (cat.leaders || [])[0];
+        if (!top) return;
+        const athlete = top.athlete?.shortName || top.athlete?.displayName || "Joueur";
+        const val = top.displayValue || "";
+        const catName = cat.shortDisplayName || cat.displayName || "";
+        leaderItems += `<div class="leader-item"><span><strong>${athlete}</strong> <span class="dim">(${tName})</span></span><span class="mono text-emerald">${catName} : ${val}</span></div>`;
+      });
+    });
+    if (leaderItems) {
+      html += `<div style="margin-bottom:14px;"><strong style="color:#fff; font-size:13px;">Joueurs clés (données publiques ESPN)</strong>${leaderItems}</div>`;
+    }
+
+    // Action rapide vers Modèle Football
+    if (leaguePath.startsWith("soccer/")) {
+      html += `<button class="btn btn-primary btn-block" id="btn-modal-to-poisson">Ouvrir dans le Modèle Football (1-N-2)</button>`;
+    }
+    html += `<p class="dim" style="font-size:11.8px; margin-top:10px; line-height:1.45;">Note : les cotes détaillées de type Unibet (buteurs, cartons, corners, MyMatch) ne sont pas diffusées en API publique gratuite.</p>`;
+
+    $("match-modal-content").innerHTML = html || `<div class="muted">Peu de statistiques disponibles pour ce match pour le moment.</div>`;
+    const btnPo = $("btn-modal-to-poisson");
+    if (btnPo) {
+      btnPo.addEventListener("click", () => {
+        closeMatchModal();
+        $("po-home").value = homeName;
+        $("po-away").value = awayName;
+        switchView("poisson");
+      });
+    }
+  } catch (e) {
+    $("match-modal-content").innerHTML = `<div class="alert alert-amber">Impossible de charger les détails : ${e.message}</div>`;
+  }
+}
 
 /* ================= 1. MATCHS & COTES EN DIRECT ================= */
 let currentLeague = "soccer/fra.1";
@@ -392,6 +705,10 @@ async function loadLeague(leaguePath) {
           <div class="team-name" style="text-align:right;">${aName}</div>
         </div>
         ${oddsHtml}
+        <div class="match-footer-actions">
+          <button class="btn btn-sm" style="flex:1;" data-act="details">Infos & Joueurs</button>
+          ${leaguePath.startsWith("soccer/") ? `<button class="btn btn-sm" data-act="poisson">Modèle 1-N-2</button>` : ""}
+        </div>
       `;
       card.querySelectorAll(".odd-btn").forEach((b) => {
         b.addEventListener("click", () => {
@@ -399,6 +716,17 @@ async function loadLeague(leaguePath) {
           sendToValueBet(item.desc, item.val, item.fair);
         });
       });
+      card.querySelector('[data-act="details"]').addEventListener("click", () => {
+        openMatchDetails(leaguePath, ev.id, hName, aName);
+      });
+      const bPo = card.querySelector('[data-act="poisson"]');
+      if (bPo) {
+        bPo.addEventListener("click", () => {
+          $("po-home").value = hName;
+          $("po-away").value = aName;
+          switchView("poisson");
+        });
+      }
       box.appendChild(card);
     });
   } catch (e) {
@@ -968,7 +1296,8 @@ renderGlossaryGrid();
 renderNoVigInputs();
 renderParlayInputs();
 renderBayes();
-loadLeague(currentLeague);
+updateMobileHeaderButtons();
+scanAllLeagues();
 updateValueBet();
 updatePoisson();
 window.addEventListener("resize", () => {

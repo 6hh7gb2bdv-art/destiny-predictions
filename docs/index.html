@@ -14,13 +14,19 @@
   <!-- Barre compacte mobile (iPhone) -->
   <header class="mobile-topbar">
     <div class="mobile-topbar-left">
+      <button class="back-btn" id="btn-mobile-back" aria-label="Retour">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 18l-6-6 6-6"/></svg>
+        Retour
+      </button>
       <button class="hamburger-btn" id="btn-menu-open" aria-label="Ouvrir le menu">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
       </button>
-      <div class="brand-mark" style="width:30px;height:30px;font-size:14px;">D</div>
-      <div class="mobile-title" id="mobile-page-title">Matchs & Cotes</div>
+      <div class="brand-mark" id="mobile-brand-mark" style="width:30px;height:30px;font-size:14px;">D</div>
+      <div class="mobile-title" id="mobile-page-title">Meilleures occasions</div>
     </div>
-    <button class="btn btn-sm" id="btn-mobile-guide" style="padding:6px 10px;">Guide ?</button>
+    <div class="mobile-topbar-actions">
+      <button class="btn btn-sm" id="btn-mobile-guide" style="padding:6px 10px;">Guide ?</button>
+    </div>
   </header>
 
   <div class="drawer-overlay" id="drawer-overlay"></div>
@@ -40,7 +46,11 @@
       <div>
         <div class="nav-group-label">Analyse des paris</div>
         <nav class="nav">
-          <button class="nav-btn active" data-view="live" data-title="Matchs & Cotes">
+          <button class="nav-btn active" data-view="deals" data-title="Meilleures occasions">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/></svg>
+            Meilleures occasions
+          </button>
+          <button class="nav-btn" data-view="live" data-title="Matchs & Cotes">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49M7.76 16.24a6 6 0 0 1 0-8.49M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14"/></svg>
             Matchs & Cotes en direct
           </button>
@@ -88,8 +98,40 @@
     </aside>
 
     <main class="main">
+      <!-- 0. MEILLEURES OCCASIONS DU JOUR (PAGE D'ACCUEIL) -->
+      <section class="view active" id="view-deals">
+        <div class="topbar">
+          <div>
+            <h1>Meilleures occasions du jour</h1>
+            <p>Analyse automatique en direct de 9 championnats : repère les <strong>fortes baisses de cote</strong> <button class="help-btn" data-term="mouvement">?</button> et les <strong>marchés à faible marge</strong> <button class="help-btn" data-term="marge">?</button>.</p>
+          </div>
+          <button class="btn btn-primary btn-sm" id="btn-scan-deals">Actualiser le scan</button>
+        </div>
+
+        <div class="kpi-grid" style="margin-bottom:14px;">
+          <div class="kpi"><div class="kpi-label">Matchs scannés</div><div class="kpi-val text-cyan" id="deals-total-matches">—</div><div class="kpi-note">9 championnats</div></div>
+          <div class="kpi"><div class="kpi-label">Signaux détectés</div><div class="kpi-val text-emerald" id="deals-total-picks">—</div><div class="kpi-note">Cotes analysées</div></div>
+          <div class="kpi"><div class="kpi-label">Plus forte baisse</div><div class="kpi-val text-violet" id="deals-best-drop">—</div><div class="kpi-note">Ouverture → Actuel</div></div>
+          <div class="kpi"><div class="kpi-label">Meilleure marge</div><div class="kpi-val text-emerald" id="deals-best-vig">—</div><div class="kpi-note">Moins de commission</div></div>
+        </div>
+
+        <div class="league-pills" id="deals-filters">
+          <button class="pill active" data-filter="all">Toutes les occasions</button>
+          <button class="pill" data-filter="drop">Fortes baisses de cote</button>
+          <button class="pill" data-filter="lowvig">Faible marge (&lt; 6%)</button>
+          <button class="pill" data-filter="soccer">Football uniquement</button>
+        </div>
+
+        <div id="deals-status" class="muted" style="margin-bottom:12px; font-size:12.5px;"></div>
+        <div class="match-grid" id="deals-container"></div>
+
+        <div class="alert alert-amber" style="margin-top:16px;">
+          <strong>Transparence :</strong> Ces signaux sont calculés à partir des <strong>vraies données publiques de marché (ESPN / DraftKings)</strong> : baisses de cote, marge la plus faible et cote juste sans marge. Ce n'est pas une garantie de gain — vérifie toujours la cote de ton site (ex : Unibet) dans <strong>« Pari Rentable & Mise »</strong> avant de jouer.
+        </div>
+      </section>
+
       <!-- 1. MATCHS & COTES EN DIRECT -->
-      <section class="view active" id="view-live">
+      <section class="view" id="view-live">
         <div class="topbar">
           <div>
             <h1>Matchs & Cotes en direct</h1>
@@ -583,12 +625,34 @@
           </div>
         </details>
 
+        <details class="guide-item">
+          <summary>Pourquoi n'y a-t-il pas toutes les options et cotes joueurs d'Unibet ?</summary>
+          <div class="guide-body">
+            <p>C'est une limite technique honnête : l'application utilise des <strong>données publiques gratuites (ESPN / DraftKings)</strong> qui fournissent les matchs, les scores, la forme, les joueurs clés et les cotes principales (1-N-2, Plus/Moins, Handicap).</p>
+            <ul>
+              <li><strong>Unibet, Winamax et Betclic</strong> ne proposent pas d'API publique ouverte et bloquent la lecture automatique de leurs cotes détaillées (buteurs, cartons, corners, MyMatch, double chance).</li>
+              <li><strong>Comment faire aujourd'hui :</strong> appuie sur « Détails & Joueurs » sur un match pour voir les stats réelles gratuites, puis saisis la cote Unibet dans <strong>« Pari Rentable & Mise »</strong> ou <strong>« Simulateur & Paris Joueurs »</strong> pour vérifier si elle est rentable.</li>
+            </ul>
+          </div>
+        </details>
+
         <div class="card" style="margin-top:16px;">
           <div class="card-header"><h3 class="card-title">Petit dictionnaire des termes utilisés</h3></div>
           <div class="glossary-grid" id="glossary-grid"></div>
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- Fenêtre Détails & Joueurs du match -->
+  <div class="help-modal-backdrop" id="match-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="match-modal-title">
+    <div class="help-modal" style="max-width:520px; max-height:86vh; overflow-y:auto;">
+      <div class="help-modal-head">
+        <h4 class="help-modal-title" id="match-modal-title">Détails du match</h4>
+        <button class="help-modal-close" id="match-modal-close" aria-label="Fermer">×</button>
+      </div>
+      <div id="match-modal-content" class="muted">Chargement des infos et joueurs…</div>
+    </div>
   </div>
 
   <!-- Fenêtre d'aide "?" (bottom sheet sur iPhone, modale centrée sur PC) -->
