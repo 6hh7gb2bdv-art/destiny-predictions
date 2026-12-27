@@ -6,6 +6,6 @@ __pycache__/
 dist/
 build/
 pdf/
-data/
+/data/
 mcp.json
 .env
