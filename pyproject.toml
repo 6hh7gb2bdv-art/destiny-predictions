@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "destiny-engine"
+version = "0.1.0"
+description = "Moteur statistique, ML et serveur MCP pour marchés de prédiction et paris sportifs"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "scipy>=1.12",
+    "pydantic>=2.6",
+    "httpx>=0.27",
+    "typer>=0.12",
+    "rich>=13.7",
+    "mcp>=2.0",
+    "scikit-learn>=1.4",
+    "fastapi>=0.115",
+    "uvicorn>=0.31",
+]
+
+[project.optional-dependencies]
+boosting = ["lightgbm>=4.3", "xgboost>=2.0"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+destiny = "destiny_engine.cli:app"
+destiny-mcp = "destiny_engine.mcp_server:main"
+destiny-web = "destiny_engine.web.app:run_server"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
